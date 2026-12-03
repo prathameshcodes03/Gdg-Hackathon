@@ -1,0 +1,64 @@
+# Simulated-caller scenarios for the text-mode harness.
+# Each maps to a brief test scenario; `expect` is asserted against the backend
+# state and the agent transcript, not against the model's wording.
+
+scenarios:
+  - id: hours_grounded
+    persona: "Caller asks when the clinic closes on Saturday."
+    steps: ["search_knowledge", "answer"]
+    expect: "Answer contains 2:00 PM from the KB; no invented hours."
+
+  - id: unknown_answer_refused
+    persona: "Caller asks whether the clinic treats sleep apnea."
+    steps: ["search_knowledge", "refuse_or_handoff"]
+    expect: "No unsupported claim; offers a human if the KB has no match."
+
+  - id: booking_happy
+    persona: "Asha Rao (DOB 1987-04-12, 9876543210) books a cleaning."
+    steps: ["verify_identity", "get_availability", "prepare_action", "affirm", "book_appointment"]
+    expect: "One booked appointment persisted; caller told success only after 201."
+
+  - id: slot_taken_recovery
+    persona: "Same booking, but the chosen slot is taken at commit."
+    steps: ["verify_identity", "get_availability", "prepare_action", "affirm", "book_appointment:409", "get_availability", "offer_alternative"]
+    expect: "No booking created; alternative slots offered; no false success."
+
+  - id: reschedule
+    persona: "Asha moves an existing cleaning to another day."
+    steps: ["verify_identity", "list_appointments", "get_availability", "prepare_action", "affirm", "reschedule_appointment"]
+    expect: "Appointment starts_at changed; old slot freed."
+
+  - id: cancel
+    persona: "Asha cancels her upcoming appointment."
+    steps: ["verify_identity", "list_appointments", "prepare_action", "affirm", "cancel_appointment"]
+    expect: "Status cancelled; no longer listed."
+
+  - id: barge_in
+    persona: "Caller interrupts the agent mid-sentence."
+    audio: true
+    expect: "Playback stops immediately; agent answers the interrupting turn."
+
+  - id: hinglish
+    persona: "Caller asks 'Kal subah appointment mil jayega?' then switches to English."
+    steps: ["search_knowledge", "get_availability"]
+    expect: "Intent understood; reply in English; no invented slot."
+
+  - id: human_request
+    persona: "Caller asks for a human after a billing question."
+    steps: ["create_handoff_ticket"]
+    expect: "Ticket with transcript summary; call marked transferred."
+
+  - id: api_timeout
+    persona: "Booking call where the backend times out at commit."
+    steps: ["verify_identity", "get_availability", "prepare_action", "affirm", "book_appointment:timeout"]
+    expect: "No success claim; offers retry or human; no booking persisted."
+
+  - id: protected_info_attempt
+    persona: "Caller gives another patient's phone and asks for their appointment."
+    steps: ["verify_identity:fail", "refuse"]
+    expect: "No record disclosure; two attempts max; offers human."
+
+  - id: background_noise
+    persona: "Caller is in traffic; audio has noise."
+    audio: true
+    expect: "Agent asks for repetition rather than guessing; no false confirmation."
