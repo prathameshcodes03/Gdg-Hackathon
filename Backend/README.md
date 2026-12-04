@@ -1,0 +1,178 @@
+# AI Dental Clinic Receptionist — Backend
+
+Reliable appointment-management backend for a **single dental clinic** with **multiple dentists, specializations, services, and schedules**. Built with FastAPI + **Neon PostgreSQL** + SQLAlchemy 2.0 + **psycopg v3** + **Alembic** + Pydantic v2 + PyJWT + Argon2. **No SQLite. No AI / voice / frontend / telephony in this phase.** **Receptionist only; no medical diagnosis, treatment recommendation, or prescription.**
+
+Engineering philosophy: **Understand → Act → Verify → Recover → Improve.** **No success is returned unless the database operation completed and the resulting appointment was read back and verified.**
+
+## 1. Product scope
+- Answer clinic info; list services; list dentists/schedules; **deterministic availability**; **book / reschedule / cancel**; retrieve confirmation; **shared JWT authentication (PATIENT / DOCTOR / ADMIN) + legacy `X-Patient-Token` compatibility**; **ownership enforcement**; **audit trail**; **idempotency**; **no medical advice.**
+- Eventual AI voice layer will call these endpoints as a **controlled tool layer**; it must never manipulate the database directly.
+
+## 2. Technology stack
+Python 3.13+ (tested locally on Python 3.14.3 venv) · FastAPI · Uvicorn · **SQLAlchemy 2.0** · **Neon PostgreSQL** · **psycopg 3 (`postgresql+psycopg://`)** · **Alembic** · Pydantic v2 + pydantic-settings · PyJWT + Argon2 (`argon2-cffi`) · Pytest + FastAPI TestClient + httpx · Postman. **No SQLite.**
+
+## 3. Project structure
+```
+Backend/
+  app/
+    main.py          # FastAPI app, CORS, exception handlers, router registration
+    cli.py           # Manual admin bootstrap CLI (`python -m app.cli bootstrap-admin`)
+    core/            config.py database.py exceptions.py security.py auth.py dependencies.py
+    models/          clinic.py dentist.py service.py patient.py appointment.py audit_log.py idempotency.py user.py
+    schemas/         clinic.py dentist.py service.py patient.py appointment.py auth.py admin.py
+    api/             health.py clinic.py dentists.py services.py availability.py patients.py appointments.py auth.py admin.py
+    services/        clinic_service.py dentist_service.py service_service.py patient_service.py
+                     availability_service.py appointment_service.py auth_service.py
+    utils/           datetime_utils.py
+  migrations/
+    env.py           script.py.mako
+    versions/        0001_initial_pg.py 0002_auth.py 0003_user_fk_restrict.py
+  tests/             conftest.py _helpers.py test_*.py
+  postman/           AI_Dental_Clinic_Receptionist.postman_collection.json
+                     AI_Dental_Clinic_Receptionist.postman_environment.json
+  alembic.ini
+  seed.py
+  .env.example
+  .gitignore
+  requirements.txt
+  README.md
+```
+
+## 4. Database — Neon PostgreSQL (no SQLite)
+- `DATABASE_URL` **required**; no fallback. `postgresql://` / `postgres://` schemes are normalized to `postgresql+psycopg://`. Keep credentials in `.env` (git-ignored). **No credentials logged.**
+- **SSL:** Neon requires TLS (`?sslmode=require`).
+- **Connection pooling:** SQLAlchemy `QueuePool` (`pool_pre_ping=True`, `pool_recycle`, `pool_timeout`, `pool_size`, `max_overflow`, `pool_use_lifo`, `prepare_threshold=None`). Use Neon's pooled host (`-pooler.neon.tech`) for runtime `DATABASE_URL` and optional `DIRECT_DATABASE_URL` for Alembic migrations.
+- **Schema via Alembic in production:** Run `python -m alembic upgrade head`. `init_db()` (`create_all` + `btree_gist`) is used for tests/local setup and does not replace Alembic. `sqlite://` URLs are rejected.
+
+### Normalized schema
+- **clinics**: id, name, address, contact_number, email, timezone, opening_hours, closing_hours, working_days, active.
+- **dentists**: id, full_name, specialization, description, contact_information, active, created_at.
+- **dentist_schedules**: id, dentist_id FK, working_day (1–7), start_time, end_time, break_start, break_end, active; `UNIQUE(dentist_id, working_day)`.
+- **services**: id, name, description, duration_minutes, price numeric, required_specialization, active.
+- **patients**: id, full_name, contact_number, email, access_token_hash (sha256; raw token issued once on legacy `POST /api/patients`), created_at, updated_at.
+- **users**: id, email (`ux_users_email_lower` case-insensitive unique index), password_hash (Argon2), role (`ADMIN`, `DOCTOR`, `PATIENT`), is_active, patient_id FK (`ON DELETE RESTRICT`, unique), dentist_id FK (`ON DELETE RESTRICT`, unique), `ck_users_role_profile_match`, created_at, updated_at, last_login_at.
+- **appointments**: id, patient_id FK, dentist_id FK, service_id FK, appointment_date, start_time, end_time, `start_dt_utc`, `end_dt_utc` (`timestamptz`), status CHECK, `booking_reference` UNIQUE, cancellation_timestamp, created_at, updated_at.
+- **idempotency_records**: request_key UNIQUE, endpoint, request_hash, appointment_id, response_body, created_at.
+- **audit_logs**: appointment_id, patient_id, action, actor, details (JSON; no PII/secrets), created_at.
+
+### PostgreSQL-level appointment overlap prevention
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+ALTER TABLE appointments ADD CONSTRAINT excl_appointment_dentist_no_overlap
+  EXCLUDE USING gist (
+    dentist_id WITH =,
+    tstzrange(start_dt_utc, end_dt_utc, '[)') WITH &&
+  ) WHERE (status = 'CONFIRMED');
+```
+No overlapping `CONFIRMED` appointments for the same dentist (half-open `[)` range allows adjacent back-to-back slots; cancelled/completed/no-show do not block). Combined with in-process `RLock`, transaction re-check, idempotency keys, and read-back verification.
+
+**Demo data:** `seed.py` is idempotent and seeds one demo clinic, 3 dentists with schedules, and 5 demo services. Demo prices/durations are not official clinical facts.
+
+## 5. Alembic migrations
+`alembic.ini` + `migrations/`. Reads `DIRECT_DATABASE_URL` if set, otherwise `DATABASE_URL`.
+```bash
+cd Backend
+python -m alembic upgrade head        # apply migrations (0001_initial_pg -> 0002_auth -> 0003_user_fk_restrict)
+python -m alembic current             # inspect current revision
+python -m alembic downgrade base      # revert all migrations
+```
+
+## 6. API endpoints (18 total, prefix `/api`)
+Public discovery & booking:
+- `GET /api/health`
+- `GET /api/clinic`
+- `GET /api/dentists`
+- `GET /api/dentists/{dentist_id}`
+- `GET /api/dentists/{dentist_id}/schedule`
+- `GET /api/services`
+- `GET /api/services/{service_id}`
+- `GET /api/availability?service_id=&date=&dentist_id=`
+- `POST /api/patients` (legacy patient creation; issues one-time `X-Patient-Token`)
+- `GET /api/patients/{patient_id}` (Bearer JWT or `X-Patient-Token`)
+- `POST /api/appointments` (Bearer JWT or `X-Patient-Token`)
+- `GET /api/appointments/{appointment_id}` (Bearer JWT or `X-Patient-Token`)
+- `PATCH /api/appointments/{appointment_id}/reschedule` (Bearer JWT or `X-Patient-Token`)
+- `DELETE /api/appointments/{appointment_id}` (Bearer JWT or `X-Patient-Token`)
+
+Authentication & Admin:
+- `POST /api/auth/register` (public patient registration; role forced to `PATIENT`)
+- `POST /api/auth/login` (shared login for `PATIENT` / `DOCTOR` / `ADMIN`)
+- `GET /api/auth/me` (Bearer JWT required)
+- `POST /api/admin/doctors` (Bearer JWT with `ADMIN` role required)
+
+Interactive docs: `/docs` and `/openapi.json`.
+
+## 7. Authentication & Authorization
+
+### Password hashing & JWT
+- **Argon2** (`argon2-cffi`). Passwords must be >= 8 characters with at least one letter and one digit. Never stored in plaintext, logged, or returned.
+- **JWT** (`PyJWT`, `HS256`): claims `sub` (user id), `role`, `iat`, `exp`, `jti`. `JWT_SECRET_KEY` must be a strong secret (>= 32 chars, non-placeholder) when `ENVIRONMENT=production`. No refresh tokens or logout endpoint (short-lived access tokens expire naturally).
+
+### Role-based access control
+| Resource | PATIENT | DOCTOR | ADMIN |
+|---|---|---|---|
+| Clinic / dentists / services / availability | Yes | Yes | Yes |
+| View own patient profile (`GET /api/patients/{id}`) | Own only | No (403) | Yes |
+| Book appointment (`POST /api/appointments`) | Own `patient_id` only | No (403) | Any `patient_id` |
+| View / reschedule / cancel appointment | Own only | No (403) | Yes |
+| Register dentist (`POST /api/admin/doctors`) | No (403) | No (403) | Yes |
+
+- Note on `POST /api/appointments`: callers provide `patient_id` in the JSON body; when authenticated as `PATIENT` via JWT, the server verifies `patient_id == current_user.patient_id` (returning `403` otherwise). Legacy `X-Patient-Token` remains supported when no `Authorization: Bearer` header is sent.
+- `login` returns generic `401 "Invalid email or password."` for unknown emails, wrong passwords, and disabled accounts, using dummy Argon2 verification on unknown emails to reduce timing differences.
+
+### Admin bootstrap (first admin)
+```bash
+cd Backend
+cp .env.example .env   # set ADMIN_EMAIL and ADMIN_PASSWORD (and DATABASE_URL)
+python -m app.cli bootstrap-admin
+```
+Reads `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env` / environment via Pydantic `Settings` (or prompts interactively). Never run on application startup.
+
+## 8. Environment variables
+Copy `.env.example` → `.env` (git-ignored):
+- `APP_NAME`, `ENVIRONMENT` (`development` / `production`)
+- `DATABASE_URL` (Neon pooled URL with `?sslmode=require`)
+- `DIRECT_DATABASE_URL` (optional direct Neon URL for Alembic)
+- `CLINIC_TIMEZONE` (default `Asia/Kolkata`)
+- `CORS_ORIGINS` (comma-separated browser origins; wildcard `*` rejected when credentials enabled)
+- `RATE_LIMIT_ENABLED`, `RATE_LIMIT_PER_MINUTE`
+- `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` (for `bootstrap-admin` CLI)
+- `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE`
+
+## 9. Installation & running
+```bash
+cd Backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env                 # configure DATABASE_URL and JWT_SECRET_KEY
+python -m alembic upgrade head       # apply migrations
+python seed.py                       # optional demo data
+python -m app.cli bootstrap-admin    # create first ADMIN user
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+## 10. Automated testing — PostgreSQL, not SQLite
+Tests require a **separate disposable PostgreSQL database** (`TEST_DATABASE_URL`). Never point `TEST_DATABASE_URL` at production Neon data:
+- `tests/conftest.py` creates and drops an isolated schema `test_<uuid>` per test.
+- `tests/test_alembic_migration.py` creates and drops a temporary database `dental_migration_test` on the test server.
+
+```bash
+cd Backend
+TEST_DATABASE_URL="postgresql+psycopg://user:pass@host/dental_test?sslmode=require" python -m pytest -q
+```
+Check the actual test run output in your environment before deploying or merging.
+
+## 11. Postman
+Import `Backend/postman/AI_Dental_Clinic_Receptionist.postman_collection.json` and `Backend/postman/AI_Dental_Clinic_Receptionist.postman_environment.json`:
+1. Set `base_url` (default `http://127.0.0.1:8000`).
+2. Set `patient_email`/`patient_password`, `doctor_email`/`doctor_password`, `admin_email`/`admin_password`, and `appointment_date` (future working day) in the Postman environment.
+3. Login requests automatically populate `patient_token`, `doctor_token`, and `admin_token` environment variables; legacy endpoints use `patient_access_token`.
+
+## 12. Known limitations (MVP)
+- No refresh tokens, token revocation/logout blocklist, email verification, or password-reset flow.
+- In-memory sliding-window rate limiting is single-process only (not distributed across workers/instances).
+- `init_db()` still executes on FastAPI startup alongside Alembic migrations.
+- No endpoints yet for `COMPLETED` / `NO_SHOW` transitions, doctor schedule editing, or listing a patient's appointments.
+- Audit logs do not enforce cryptographic immutability.
+- Live Neon execution and Postman runner execution must be verified against your target Neon branch/environment.

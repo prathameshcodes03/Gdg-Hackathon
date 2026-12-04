@@ -1,0 +1,82 @@
+"""FastAPI application for the AI Dental Clinic Receptionist backend.
+
+Receptionist only. No medical diagnosis, treatment recommendation, or
+prescription. No AI / voice / telephony / frontend in this phase.
+"""
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+import app.models  # noqa: F401 - register all models on Base.metadata
+from app.api import (
+    admin,
+    appointments,
+    auth,
+    availability,
+    clinic,
+    dentists,
+    health,
+    patients,
+    services,
+)
+from app.core.config import get_settings
+from app.core.database import init_db
+from app.core.exceptions import (
+    AppError,
+    app_error_handler,
+    http_exception_handler,
+    unhandled_exception_handler,
+    validation_exception_handler,
+)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.app_name,
+        description=(
+            "Reliable appointment-management backend for an AI dental clinic "
+            "receptionist. Receptionist only; no diagnosis or treatment advice."
+        ),
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+
+    cors_origins = settings.cors_origin_list()
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "X-Patient-Token"],
+        )
+
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(Exception, unhandled_exception_handler)
+
+    app.include_router(health.router)
+    app.include_router(clinic.router)
+    app.include_router(dentists.router)
+    app.include_router(services.router)
+    app.include_router(availability.router)
+    app.include_router(patients.router)
+    app.include_router(auth.router)
+    app.include_router(admin.router)
+    app.include_router(appointments.router)
+
+    return app
+
+
+app = create_app()
