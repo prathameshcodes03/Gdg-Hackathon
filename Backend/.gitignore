@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Env / secrets (never commit; Neon credentials in DATABASE_URL)
+.env
+.env.local
+*.env
+!.env.example
+
+# macOS
+.DS_Store
+
+# Node / npm artifacts (not used by Python backend)
+node_modules/
+package-lock.json
+*.package-lock.json
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Backups
+*.dump
+*.backup
