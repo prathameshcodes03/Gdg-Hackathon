@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve the canonical dotenv files regardless of the process CWD (Windows
@@ -17,6 +18,21 @@ _BACKEND_DIR = _REPO_ROOT / "Backend"  # FastAPI app that owns the database
 
 SUPPORTED_LLM_PROVIDERS = ("sarvam", "google", "groq")
 SUPPORTED_TTS_MODELS = ("bulbul:v3", "bulbul:v4-flash")
+
+# Production fail-closed guards. These mirror the backend's `app/core/config.py`
+# so the agent worker cannot boot with a committed development HMAC key that
+# would let anyone mint a valid confirmation reference.
+_PRODUCTION_ENVIRONMENTS = {"production", "prod"}
+_INSECURE_CONFIRMATION_SECRETS = {
+    "",
+    "dev-change-me",
+    "change-me",
+    "changeme",
+    "secret",
+    "dev-secret",
+    "test",
+}
+_MIN_PRODUCTION_SECRET_LENGTH = 32
 
 
 class _BackendDatabaseSettings(BaseSettings):
@@ -51,6 +67,10 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
     )
+
+    # Deployment environment. Any value other than production/prod keeps the
+    # development defaults below so local runs and tests need no extra config.
+    environment: str = "development"
 
     # LiveKit
     livekit_url: str = ""
@@ -195,6 +215,32 @@ class Settings(BaseSettings):
         self.database_url = backend.database_url
         if not self.direct_database_url.strip():
             self.direct_database_url = backend.direct_database_url
+
+    @model_validator(mode="after")
+    def _validate_production_secrets(self) -> "Settings":
+        """Refuse to boot in production with placeholder or weak secrets.
+
+        The confirmation secret is the only thing standing between a spoken
+        "yes" and a mutation, so a committed development key must fail closed.
+        The LiveKit secret signs room tokens, so an empty one fails closed too.
+        Development is left untouched.
+        """
+        environment = (self.environment or "").strip().lower()
+        if environment not in _PRODUCTION_ENVIRONMENTS:
+            return self
+
+        secret = (self.confirmation_secret or "").strip()
+        if (
+            secret.lower() in _INSECURE_CONFIRMATION_SECRETS
+            or len(secret) < _MIN_PRODUCTION_SECRET_LENGTH
+        ):
+            raise ValueError(
+                "CONFIRMATION_SECRET must be a strong secret "
+                "(>= 32 chars, not a placeholder) in production."
+            )
+        if not (self.livekit_api_secret or "").strip():
+            raise ValueError("LIVEKIT_API_SECRET must be set in production.")
+        return self
 
     @property
     def llm_provider_name(self) -> str:

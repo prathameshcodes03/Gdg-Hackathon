@@ -145,11 +145,11 @@ process, not end to end), **Gap** (not present).
 | 11 | CORS wildcard rejected | Implemented | `Backend/app/core/config.py` (`cors_origin_list`) |
 | 12 | Safe error envelope; no stack traces or DB internals | Implemented | `Backend/app/core/exceptions.py` |
 | 13 | Secrets not committed; `.env` ignored | Implemented | `.gitignore`, `.env.example` |
-| 14 | Emergency symptom detector (code-owned) | Implemented (spoken hook pending) | `services/agent/agent/workflow.py` (`is_emergency`, `EMERGENCY_MESSAGE`); `main.py` hook pending rebase |
-| 15 | Shared-key auth for `/api/agent` | Partial — dependency implemented, not wired | `Backend/app/core/agent_gateway_auth.py`, `Backend/tests_security/test_agent_gateway_auth.py` |
-| 16 | MCP sends `X-Agent-Api-Key` | Gap — pending rebase | `services/agent/agent/tools/mcp_server.py` does not set the header yet |
-| 17 | Tool-event / transcript redaction before persistence | Partial — module implemented, hook pending | `services/agent/agent/redaction.py`; no call sites in `metrics.py` yet |
-| 18 | Agent worker production-secret validator | Gap — pending rebase | Tests skipped in `services/agent/tests/test_agent_safety.py` |
+| 14 | Emergency symptom detector and code-owned spoken escalation | Implemented | `services/agent/agent/workflow.py` (`is_emergency`, `EMERGENCY_MESSAGE`), `services/agent/agent/main.py` (`session.say` on `emergency_suspected`) |
+| 15 | Shared-key auth for `/api/agent` | Implemented | `Backend/app/core/agent_gateway_auth.py`, `Backend/app/api/agent.py` (router dependency), `Backend/tests_security/test_agent_gateway_auth.py` |
+| 16 | MCP sends `X-Agent-Api-Key` | Implemented | `services/agent/agent/tools/mcp_server.py` (`_call` adds the header) |
+| 17 | Tool-event / transcript redaction before persistence | Implemented | `services/agent/agent/redaction.py`; wired in `services/agent/agent/metrics.py` (`record_turns`, `record_tool_event`) |
+| 18 | Agent worker production-secret validator | Implemented | `services/agent/agent/config.py` (`model_validator`); tests active in `services/agent/tests/test_agent_safety.py` |
 | 19 | Retention enforcement | Partial — script implemented, not scheduled | `services/agent/scripts/purge_retention.py`, `CALL_RETENTION_DAYS` |
 | 20 | Consent capture / opt-out record | Gap | No consent table or flag |
 | 21 | Access audit for denied mutations and staff transcript reads | Gap | No audit table for these reads/denials |
@@ -378,8 +378,8 @@ officer, and each vendor's security contact.
 7. Write the breach playbook and name owners.
 8. Decide the minors policy and, if needed, implement verifiable parental
    consent.
-9. Complete the agent production-secret validator and redaction hook (pending
-   rebase).
+9. Verify the agent production-secret validator and telemetry redaction in the
+   deployed configuration (implemented in code).
 10. Backups and a restore drill.
 
 ### P1 — before scale or broader rollout
@@ -387,7 +387,8 @@ officer, and each vendor's security contact.
 11. Distributed rate limiting in front of identity verification and auth.
 12. Least-privilege database roles.
 13. Access audit for denied mutations and staff transcript reads.
-14. Emergency path verified end to end (detector + spoken hook + staff alert).
+14. Emergency path verified end to end (detector and spoken hook are wired;
+    verify the staff alert/queue).
 15. Load test at expected concurrency; verify LiveKit plan limits.
 16. Translate the disclosure/notice (Kannada, Hindi, Tulu as applicable).
 17. Automate DSAR export/erasure.

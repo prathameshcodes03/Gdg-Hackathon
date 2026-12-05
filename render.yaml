@@ -39,6 +39,8 @@ services:
         sync: false
       - key: CONFIRMATION_SECRET
         sync: false
+      - key: AGENT_GATEWAY_API_KEY
+        sync: false
       - key: LIVEKIT_URL
         sync: false
       - key: LIVEKIT_API_KEY
@@ -70,12 +72,14 @@ services:
     runtime: python
     rootDir: services/agent
     buildCommand: pip install -e .
-    startCommand: python -m agent.main dev
+    startCommand: python -m agent.main start
     envVars:
       - fromGroup: dentora-shared
       - key: DATABASE_URL
         sync: false
       - key: CONFIRMATION_SECRET
+        sync: false
+      - key: AGENT_GATEWAY_API_KEY
         sync: false
       - key: LIVEKIT_URL
         sync: false

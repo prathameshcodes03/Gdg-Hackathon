@@ -33,7 +33,6 @@ of truth for what remains.
 | Status | Meaning |
 | --- | --- |
 | **Implemented** | Present and exercised in this worktree. |
-| **Pending rebase** | Code exists in this worktree but is not wired into the request path until the sibling resilience rebase lands. Do not treat it as live. |
 | **Required** | Not built in this repository. An operator or a follow-up change must add it. |
 
 ---
@@ -189,20 +188,23 @@ Names are the real ones read by the code. See the root `.env.example` and
 - Empty LiveKit credentials make the token endpoints fail closed with 503
   (`Backend/app/services/livekit_service.py`).
 
-**Pending rebase:**
+**Wired in this branch:**
 
-- The agent worker's own production-secret validator (the new tests in
-  `services/agent/tests/test_agent_safety.py` are marked skipped until it lands).
-- The `agent_gateway_api_key` setting field on the backend
-  (`Backend/app/core/agent_gateway_auth.py` currently falls back to
-  `os.getenv("AGENT_GATEWAY_API_KEY")`).
-- The MCP subprocess sending `X-Agent-Api-Key`
+- The agent worker's production-secret validator
+  (`services/agent/agent/config.py`) fails closed on a placeholder/short
+  `CONFIRMATION_SECRET` or an empty `LIVEKIT_API_SECRET` when
+  `ENVIRONMENT=production`.
+- The backend `agent_gateway_api_key` setting and the `/api/agent` router
+  dependency (`Backend/app/core/agent_gateway_auth.py`,
+  `Backend/app/api/agent.py`).
+- The MCP subprocess sends `X-Agent-Api-Key` on every backend call
   (`services/agent/agent/tools/mcp_server.py`).
 
-Until those land, a production deployment must inject
-`AGENT_GATEWAY_API_KEY` into the backend process environment **and** the agent
-process environment so the fallback check can work, and must keep
-`/api/agent` off the public internet (see §4.3).
+A production deployment must inject the same `AGENT_GATEWAY_API_KEY` into the
+backend and agent worker environments, and keep `/api/agent` off the public
+internet (see §4.3). The checked-in `render.yaml` adds it to both services as a
+`sync: false` secret; fill in the same value in the Render dashboard and restart
+both services together.
 
 ### 3.4 Secrets management
 
@@ -269,8 +271,9 @@ per-request artefacts, not a transport credential. Anyone who can reach
    `X-Agent-Api-Key` with `AGENT_GATEWAY_API_KEY` using `hmac.compare_digest`.
    When the key is configured, a missing or wrong header is 401. When the key is
    empty in production, the dependency fails closed with 503
-   (`Backend/app/core/agent_gateway_auth.py`). **Status: dependency implemented,
-   not yet applied to the router/routes (pending rebase).**
+   (`Backend/app/core/agent_gateway_auth.py`). **Status: implemented and applied
+   to the `/api/agent` router; set the key on both backend and worker and keep
+   the route off the public internet.**
 
 Also restrict `/api/agent/*` by source IP at the proxy or firewall, and do not
 publish the OpenAPI docs for it.
@@ -372,7 +375,9 @@ Neon's pooled endpoint so the total connection count stays inside the plan.
 
 ### 6.1 Container
 
-There is **no Dockerfile committed** in this repository (**Required**). The
+The repository ships a Render Blueprint (`render.yaml`) but **no Dockerfile**.
+The blueprint runs the worker with `python -m agent.main start` and injects every
+secret as a `sync: false` value that must be filled in the hosting dashboard. The
 worker needs a long-running container that:
 
 - installs `Backend/requirements.txt` and `pip install -e "services/agent"`;
@@ -546,10 +551,10 @@ Verify the first run by checking that old call counts drop in the staff console
 ### 8.2 Tool audit rows
 
 `services/agent/agent/metrics.py` writes tool arguments and results to
-`tool_events` as JSON. `services/agent/agent/redaction.py` exists to redact
-secrets, names, DOB, email, address, insurance identifiers, and to mask phone
-numbers and card/PAN/Aadhaar-like free text. **Status: module implemented, hook
-into the metrics writer pending rebase.** Until that hook lands:
+`tool_events` as JSON. `services/agent/agent/redaction.py` redacts secrets,
+names, DOB, email, address, insurance identifiers, and masks phone numbers and
+card/PAN/Aadhaar-like free text; `record_tool_event` and `record_turns` apply it
+before persistence. **Status: implemented and wired.** Still:
 
 - treat `tool_events` as a PHI store: restrict direct database access, exclude
   it from broad support exports, and include it in the retention sweep;
@@ -641,9 +646,9 @@ authorise taking the voice line down.
 | # | Item | Status |
 | --- | --- | --- |
 | 1 | `ENVIRONMENT=production` with strong `JWT_SECRET_KEY` and `CONFIRMATION_SECRET` (≥ 32 random chars) | Required (validators implemented; values must be set) |
-| 2 | `AGENT_GATEWAY_API_KEY` set on backend and worker; `/api/agent` not publicly reachable | Required (dependency implemented; wiring pending rebase) |
-| 3 | MCP sends `X-Agent-Api-Key` and backend enforces it | Pending rebase |
-| 4 | Tool-event redaction hook active, or `tool_events` treated as a restricted PHI store | Pending rebase / Required |
+| 2 | `AGENT_GATEWAY_API_KEY` set on backend and worker; `/api/agent` not publicly reachable | Required (implemented; set the key on both sides and keep the route private) |
+| 3 | MCP sends `X-Agent-Api-Key` and backend enforces it | Implemented (verify with a live request) |
+| 4 | Tool-event redaction hook active, or `tool_events` treated as a restricted PHI store | Implemented (verify with a canary request) |
 | 5 | Retention purge scheduled and verified (dry-run, then apply) | Script implemented; scheduling Required |
 | 6 | Vendor DPAs/BAAs and residency review completed (LiveKit, Sarvam, Google, Neon, Brevo, ImageKit) | Required |
 | 7 | Consent/notice wording approved; recording decision made and implemented or removed | Required (see COMPLIANCE §6) |
@@ -664,7 +669,7 @@ authorise taking the voice line down.
 | 17 | Alerting on the signals in §8.3 | Required |
 | 18 | Staff access review; transcript endpoints restricted to `DOCTOR`/`ADMIN` | Implemented; review accounts |
 | 19 | Access audit for denied mutations and staff transcript reads | Gap (not implemented) |
-| 20 | Emergency path verified end to end (detector + spoken hook + staff alert) | Detector implemented; spoken hook pending rebase |
+| 20 | Emergency path verified end to end (detector + spoken hook + staff alert) | Implemented (detector + spoken hook); verify the staff alert end to end |
 | 21 | Load test at expected concurrency; verify LiveKit plan limits | Required |
 | 22 | Exercise rollback and kill switches in staging | Required |
 
@@ -689,14 +694,17 @@ authorise taking the voice line down.
   consent artefact and no "stop processing" path.
 - **Retention was documented but not enforced.** The purge script exists; the
   schedule does not.
-- **Redaction is written but not wired.** Do not assume `tool_events` is clean.
+- **Redaction is wired at the metrics writer**, but `tool_events` remains a
+  restricted PHI store; verify no other path persists tool payloads.
 - **No vendor DPAs/BAAs or residency assessment** are in this repository.
 - **No DSAR, grievance, or breach playbook** is implemented as process.
 - **Minors**: there is no age gate or verifiable parental consent.
 - **Disclosure is English-only** even though callers may speak Hindi, Kannada,
   or Tulu.
 - **Rate limiting is per-process and in-memory.**
-- **No Dockerfile or infrastructure-as-code is committed.**
+- **No Dockerfile is committed.** `render.yaml` and `Frontend/vercel.json` exist,
+  but their secrets and environment values must be filled in the hosting
+  dashboards.
 
 ---
 

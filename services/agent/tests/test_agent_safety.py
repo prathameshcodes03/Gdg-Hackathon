@@ -27,11 +27,6 @@ _SECRET_ENV_VARS = (
 )
 _STRONG_SECRET = "x" * 32
 _STRONG_LIVEKIT_SECRET = "y" * 32
-# The production-secret guard is applied in the small wiring patch after the
-# resilience rebase, not in this new-files-only slice.
-_SKIP_PRODUCTION_GUARD = pytest.mark.skip(
-    reason="production secret guard lands after the resilience rebase"
-)
 
 
 @pytest.fixture(autouse=True)
@@ -50,13 +45,11 @@ def _settings(**values: object) -> Settings:
 # ── Production secret guard ────────────────────────────────────────
 
 
-@_SKIP_PRODUCTION_GUARD
 def test_production_rejects_known_placeholder_confirmation_secret() -> None:
     with pytest.raises(ValueError):
         _settings(environment="production", confirmation_secret="dev-change-me")
 
 
-@_SKIP_PRODUCTION_GUARD
 @pytest.mark.parametrize(
     "secret",
     ["", "change-me", "changeme", "secret", "dev-secret", "test", "short"],
@@ -66,13 +59,11 @@ def test_production_rejects_weak_or_short_confirmation_secret(secret: str) -> No
         _settings(environment="production", confirmation_secret=secret)
 
 
-@_SKIP_PRODUCTION_GUARD
 def test_prod_alias_enforces_the_same_guard() -> None:
     with pytest.raises(ValueError):
         _settings(environment="prod", confirmation_secret="dev-change-me")
 
 
-@_SKIP_PRODUCTION_GUARD
 def test_production_accepts_strong_secrets() -> None:
     settings = _settings(
         environment="production",
@@ -82,19 +73,16 @@ def test_production_accepts_strong_secrets() -> None:
     assert settings.confirmation_secret == _STRONG_SECRET
 
 
-@_SKIP_PRODUCTION_GUARD
 def test_production_rejects_empty_livekit_api_secret() -> None:
     with pytest.raises(ValueError):
         _settings(environment="production", confirmation_secret=_STRONG_SECRET)
 
 
-@_SKIP_PRODUCTION_GUARD
 def test_development_keeps_the_placeholder_secret() -> None:
     settings = _settings(environment="development")
     assert settings.confirmation_secret == "dev-change-me"
 
 
-@_SKIP_PRODUCTION_GUARD
 def test_environment_defaults_to_development() -> None:
     assert Settings.model_fields["environment"].default == "development"
 

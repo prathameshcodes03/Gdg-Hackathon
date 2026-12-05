@@ -21,6 +21,7 @@ from livekit.agents.llm import ChatMessage
 from livekit.agents.metrics import AgentSessionUsage, LLMModelUsage, STTModelUsage, TTSModelUsage
 
 from .config import Settings, get_settings
+from .redaction import redact_text, redact_tool_args, redact_tool_result
 
 logger = logging.getLogger("agent.metrics")
 
@@ -360,7 +361,7 @@ async def record_turns(call_id: str, items: list) -> None:
         report = item.metrics
         rows.append((
             call_id, index, "agent" if item.role == "assistant" else "user",
-            (item.text_content or "").strip(),
+            redact_text((item.text_content or "").strip()),
             _milliseconds(report.get("transcription_delay")),
             _milliseconds(report.get("llm_node_ttft")),
             _milliseconds(report.get("tts_node_ttfb")),
@@ -399,8 +400,8 @@ async def record_tool_event(
         row = (
             call_id,
             tool_name,
-            json.dumps(args, default=str),
-            json.dumps(result, default=str),
+            json.dumps(redact_tool_args(tool_name, args), default=str),
+            json.dumps(redact_tool_result(tool_name, result), default=str),
             status,
             latency_ms,
         )

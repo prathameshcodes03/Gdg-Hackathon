@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     # Shared with the agent worker's CONFIRMATION_SECRET. Used to verify the
     # HMAC reference minted only after the caller explicitly confirms.
     confirmation_secret: str = "dev-change-me"
+    # Shared key the agent worker presents as `X-Agent-Api-Key` on every
+    # `/api/agent` request. Empty keeps local development frictionless; the
+    # gateway fails closed (503) when it is empty in production.
+    agent_gateway_api_key: str = ""
     # Lifetime of the X-Verification-Token minted by /api/agent/identity/verify.
     agent_identity_ttl_seconds: int = 15 * 60
 
