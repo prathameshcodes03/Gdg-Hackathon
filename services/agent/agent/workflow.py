@@ -8,6 +8,16 @@ from enum import Enum
 
 Action = str  # "book" | "reschedule" | "cancel"
 
+# Fixed, code-owned words for a suspected dental emergency. The caller is
+# already on the line, so never tell them to call the clinic back; point them
+# to an emergency department when the clinic is closed or cannot see them now.
+EMERGENCY_MESSAGE = (
+    "Please listen carefully. This may be a dental emergency, and I'm alerting "
+    "the clinic team now. If the clinic is closed or cannot see you right away, "
+    "please go to the nearest hospital emergency department. I can stay on the "
+    "line with you."
+)
+
 
 class Stage(str, Enum):
     GREETING = "greeting"
@@ -60,6 +70,37 @@ _HUMAN = re.compile(
     re.IGNORECASE,
 )
 
+# Conservative, high-signal emergency phrases only. Routine concerns like
+# "mild pain", "sensitivity", or "cleaning" must not match: a false positive
+# ends the booking flow and pushes the caller to hospital advice. "pain" alone
+# is deliberately not a trigger.
+_EMERGENCY = re.compile(
+    r"\bemergenc(?:y|ies)\b"
+    r"|\burgent(?:ly)?\b"
+    r"|\b(?:severe|worsening|unbearable|excruciating)\b[^.!?]{0,25}\bpain\b"
+    r"|\b(?:uncontrolled|heavy|severe)\s+bleeding\b"
+    r"|\b(?:face|facial|throat|neck|jaw)\b[^.!?]{0,25}\bswell(?:ing|ed|en)?\b"
+    r"|\bswell(?:ing|ed|en)?\b[^.!?]{0,25}\b(?:face|facial|throat|neck)\b"
+    r"|\b(?:can'?t|cannot|can not|difficulty|trouble|hard time)\b"
+    r"[^.!?]{0,25}\bbreath(?:e|ing)\b"
+    r"|\b(?:can'?t|cannot|can not|difficulty|trouble|hard time)\b"
+    r"[^.!?]{0,25}\bswallow(?:ing)?\b"
+    r"|\bknocked[- ]out\s+tooth\b"
+    r"|\bdental\s+injur(?:y|ies)\b"
+    r"|\bbroken\s+(?:tooth|jaw|teeth)\b"
+    r"|\babscess(?:ed)?\b"
+    r"|\b(?:accident|trauma)\b",
+    re.IGNORECASE,
+)
+
+
+def is_emergency(text: str) -> bool:
+    """True when the caller describes a high-signal dental emergency.
+
+    This is code-owned so an urgent symptom never waits on LLM judgement.
+    """
+    return bool(text and _EMERGENCY.search(text))
+
 
 @dataclass
 class CallState:
@@ -77,6 +118,7 @@ class CallState:
     verification_token: str | None = None
     resolved: bool = False
     transferred: bool = False
+    emergency_suspected: bool = False
     last_tool_error: str | None = None
     history: list[dict] = field(default_factory=list)
 
@@ -104,6 +146,19 @@ class CallState:
 
     def note_transcript(self, text: str) -> str:
         """Update the gate from the final user transcript. Returns an event name."""
+        # Emergency first: an urgent symptom must never be blocked behind a
+        # pending "yes". Any armed operation is discarded, because the caller
+        # needs hospital advice, not a booking.
+        if is_emergency(text):
+            self.pending_action = None
+            self.pending_summary = None
+            self.pending_patient_id = None
+            self.pending_target = None
+            self.confirmed = False
+            self.emergency_suspected = True
+            self.stage = Stage.HANDOFF
+            return "emergency_suspected"
+
         if _HUMAN.search(text):
             self.stage = Stage.HANDOFF
             return "human_requested"
