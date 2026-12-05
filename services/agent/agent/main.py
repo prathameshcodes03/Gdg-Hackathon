@@ -60,6 +60,7 @@ from .providers import (  # noqa: E402
     preload_plugins,
     with_retries,
 )
+from .workflow import EMERGENCY_MESSAGE  # noqa: E402
 
 logger = logging.getLogger("agent")
 settings = get_settings()
@@ -374,6 +375,10 @@ async def _run_call(ctx: JobContext, slot: CallSlot) -> None:
         # Never put raw transcript text in logs (PII, and it duplicates the
         # turn store). Log only the code-owned gate outcome.
         logger.info("caller transcript received | gate=%s", event)
+        if event == "emergency_suspected":
+            # Deterministic safety response: say the fixed emergency text now
+            # instead of leaving an urgent symptom to the LLM.
+            session.say(EMERGENCY_MESSAGE)
 
     @session.on("function_tools_executed")
     def _on_handoff_queued(event) -> None:

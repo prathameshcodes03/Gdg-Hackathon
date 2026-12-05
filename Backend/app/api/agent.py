@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.agent_gateway_auth import require_agent_gateway_key
 from app.core.cache import cached, make_cache_key
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -81,7 +82,10 @@ from app.utils.datetime_utils import (
 router = APIRouter(
     prefix="/api/agent",
     tags=["Agent Gateway"],
-    dependencies=[Depends(enforce_agent_rate_limits)],
+    dependencies=[
+        Depends(enforce_agent_rate_limits),
+        Depends(require_agent_gateway_key),
+    ],
 )
 
 CONTRACT_STATUS = {

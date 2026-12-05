@@ -36,6 +36,9 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 API_PREFIX = os.getenv("API_PREFIX", "/api/agent").rstrip("/")
 API_TIMEOUT = float(os.getenv("API_TIMEOUT_SECONDS", "8"))
 CONFIRMATION_SECRET = os.getenv("CONFIRMATION_SECRET", "dev-change-me")
+# Shared transport key for the `/api/agent` gateway. Empty keeps local
+# development working; the backend fails closed in production if it is empty.
+AGENT_GATEWAY_API_KEY = os.getenv("AGENT_GATEWAY_API_KEY", "").strip()
 KB_MATCH_THRESHOLD = float(os.getenv("KB_MATCH_THRESHOLD", "0.55"))
 TELEMETRY_CALL_ID = os.getenv("MCP_TELEMETRY_CALL_ID", "")
 
@@ -146,6 +149,8 @@ async def _call(
     # writes so calls do not collapse into the shared per-IP bucket.
     if _CALL_ID and "X-Call-Id" not in request_headers:
         request_headers["X-Call-Id"] = _CALL_ID
+    if AGENT_GATEWAY_API_KEY and "X-Agent-Api-Key" not in request_headers:
+        request_headers["X-Agent-Api-Key"] = AGENT_GATEWAY_API_KEY
     try:
         async with _outbound_semaphore():
             async with httpx.AsyncClient(timeout=API_TIMEOUT) as client:
