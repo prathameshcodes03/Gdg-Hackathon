@@ -1,0 +1,54 @@
+PASS login
+SCENARIO reschedule
+    said reschedule_intent
+      caller: · 02:10 am
+Hi, I need to reschedule my dental cleaning appointment please. Please move it to the earliest available slot.
+      agent: · 02:10 am
+I can help you reschedule that. First, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+    said identity_priya
+      caller: · 02:10 am
+My name is Priya Sharma. My date of birth is 15th January, 1990. My phone number is 9000000101.
+      agent: · 02:10 am
+Your current teeth cleaning is on Tuesday the 8th of December at 10:00 AM. The earliest available slot is Monday the 7th of December at 9:00 AM. Would you like me to move it to that time?
+    said yes_reschedule
+      caller: · 02:11 am
+Yes, I confirm. Please go ahead and reschedule it.
+      agent: · 02:11 am
+Let me confirm the details. I will move your teeth cleaning from Tuesday the 8th of December at 10:00 AM to Monday the 7th of December at 9:00 AM. Please say yes if you want me to go ahead.
+    said yes_reschedule
+      caller: · 02:11 am
+Yes, I confirm. Please go ahead and reschedule it.
+      agent: · 02:11 am
+All done. Your teeth cleaning has been moved to Monday the 7th of December at 9:00 AM. Your booking reference is DCL-80A9B04C-51F8. Is there anything else I can help you with?
+PASS reschedule: {"id": 23, "status": "CONFIRMED", "start_dt_utc": "2026-12-07 03:30:00+00:00", "booking_reference": "DCL-80A9B04C-51F8"}
+    TOOL verify_identity ok 930 {"ok": true, "data": {"token": "[redacted]", "verified": true, "customer_id": "90", "customer_name": "[redacted]"}, "status": 200}
+    TOOL list_appointments ok 1530 {"ok": true, "data": {"appointments": [{"status": "booked", "starts_at": "2026-12-08T10:00:00+05:30", "dentist_id": null, "service_id": "2", "service_name": "Teeth cleaning", "appointment_id": "23", "booking_reference": "DCL-80A9B04C-51F8"}]}, "status": 200}
+    TOOL reschedule_appointment ok 6300 {"ok": true, "data": {"status": "booked", "starts_at": "2026-12-07T09:00:00+05:30", "dentist_id": "3", "service_id": "2", "service_name": "Teeth cleaning", "appointment_id": "23", "booking_reference": "DCL-80A9B04C-51F8"}, "status": 200}
+SCENARIO cancel
+    said cancel_intent
+      caller: · 02:12 am
+Hi, I need to cancel my dental cleaning appointment, please.
+      agent: · 02:12 am
+I can help you with that. First, I'll need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?
+    said identity_priya
+      caller: · 02:12 am
+My name is Priya Sharma. My date of birth is 15 January, 1990. My phone number is9000000101.
+      agent: · 02:12 am
+I see you have a teeth cleaning appointment scheduled for 7th December at 9 AM. Is that the one you'd like to cancel?
+    said which_appointment
+      caller: · 02:13 am
+The teeth cleaning appointment, please.
+      agent: · 02:13 am
+I'm ready to cancel your teeth cleaning appointment on 7th December at 9 AM. Please say yes if you want me to go ahead.
+    said yes_cancel
+      caller: · 02:13 am
+Yes, I confirm. Please go ahead and cancel it.
+      agent: · 02:13 am
+Your teeth cleaning appointment on 7th December at 9 AM has been cancelled. Is there anything else I can help you with?
+PASS cancel: {"id": 23, "status": "CANCELLED", "start_dt_utc": "2026-12-07 03:30:00+00:00", "booking_reference": "DCL-80A9B04C-51F8"}
+    TOOL verify_identity ok 900 {"ok": true, "data": {"token": "[redacted]", "verified": true, "customer_id": "90", "customer_name": "[redacted]"}, "status": 200}
+    TOOL list_appointments ok 1501 {"ok": true, "data": {"appointments": [{"status": "booked", "starts_at": "2026-12-07T09:00:00+05:30", "dentist_id": null, "service_id": "2", "service_name": "Teeth cleaning", "appointment_id": "23", "booking_reference": "DCL-80A9B04C-51F8"}]}, "status": 200}
+    TOOL cancel_appointment ok 5635 {"ok": true, "data": {"status": "cancelled", "starts_at": "2026-12-07T09:00:00+05:30", "dentist_id": "3", "service_id": "2", "service_name": "Teeth cleaning", "appointment_id": "23", "booking_reference": "DCL-80A9B04C-51F8"}, "status": 200}
+SUMMARY 2/2 live scenarios passed
+EVIDENCE C:\Users\Sahil\Documents\Gdg-Hackathon\evidence\browser-live-scenarios\6ca146b2
+CLEANUP removed the rows this run created

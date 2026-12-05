@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent.workflow import CallState, is_affirmative
+from agent.workflow import CallState, Stage, is_affirmative
 
 
 @pytest.mark.parametrize(
@@ -77,3 +77,34 @@ def test_unqualified_yes_after_arming_confirms() -> None:
 
     assert event == "confirmation_granted"
     assert state.confirmed is True
+
+
+def test_rearming_the_same_target_keeps_the_callers_yes() -> None:
+    state = CallState(call_id="call-test")
+    target = {"service_id": "2", "slot_id": "2026-12-07T09:00:00+05:30"}
+    state.arm_confirmation("book", "cleaning Monday at nine", "90", target)
+    assert (
+        state.note_transcript("Yes, I confirm. Please go ahead and book it.")
+        == "confirmation_granted"
+    )
+    # The model often calls prepare_action again on the yes turn. The same
+    # exact target must not revoke the confirmation that was just granted.
+    state.arm_confirmation("book", "cleaning Monday at nine", "90", dict(target))
+    assert state.confirmed is True
+    assert state.stage is Stage.EXECUTE
+
+
+def test_rearming_a_different_target_requires_a_new_yes() -> None:
+    state = CallState(call_id="call-test")
+    state.arm_confirmation(
+        "book", "cleaning Monday at nine", "90",
+        {"service_id": "2", "slot_id": "slot-09"},
+    )
+    state.note_transcript("Yes, I confirm. Please go ahead and book it.")
+    assert state.confirmed is True
+    state.arm_confirmation(
+        "book", "cleaning Monday at nine forty-five", "90",
+        {"service_id": "2", "slot_id": "slot-0945"},
+    )
+    assert state.confirmed is False
+    assert state.stage is Stage.CONFIRM

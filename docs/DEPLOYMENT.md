@@ -139,6 +139,11 @@ npx vercel@latest --prod --yes
 - Browser E2E on the live links: login → `/call` → faked microphone speech →
   cloud agent answer in the UI; screenshots, audio, video, and transcript are in
   [`../evidence/browser-live/`](../evidence/browser-live/).
+- Staff visibility on the live links: sign in as an admin and open
+  `/staff/appointments`; every confirmed browser or voice-agent booking is
+  listed with its patient, service, dentist, slot, reference, and request time.
+  `GET /api/appointments` is staff-only and scopes DOCTOR accounts to their own
+  dentist profile.
 
 ## Known limits of this deployment
 

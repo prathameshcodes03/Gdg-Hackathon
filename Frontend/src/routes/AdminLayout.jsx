@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ClipboardPlus, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { CalendarDays, ClipboardPlus, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
 import { logout } from "../auth";
 import { useProfile } from "../auth/ProfileContext";
 import { DentoraLogo } from "../components/brand/DentoraLogo";
@@ -10,6 +10,7 @@ import { useToast } from "../components/ui/Toast";
 const ITEMS = [
   { to: "/admin/dashboard", label: "Overview", icon: LayoutDashboard },
   { to: "/admin/doctors", label: "Create doctor", icon: ClipboardPlus },
+  { to: "/staff/appointments", label: "Appointments", icon: CalendarDays },
   { to: "/staff/handoffs", label: "Clinic operations", icon: ShieldCheck },
 ];
 

@@ -81,7 +81,12 @@ The agent never imports backend code. The only boundary is the HTTP contract in
    handler (code) flips `confirmed` only on an affirmative utterance; only then can
    `get_confirmation_ref` mint a signed HMAC bound to that patient/action/target
    and a unique `jti` grant id. A new action needs a new confirmation (new grant);
-   only an exact same-key retry may reuse the reference.
+   only an exact same-key retry may reuse the reference. The gate is also
+   refreshed from the committed user turn in `on_user_turn_completed` and again
+   inside `get_confirmation_ref`, so a late speech-to-text event cannot hide a
+   confirmation. Preemptive LLM generation is disabled in the worker, because
+   it could start the reference tool call before the final caller transcript
+   reached the gate.
 3. **No unconfirmed mutation.** The MCP server verifies the reference, exact
    target, and grant id before calling the backend; the backend gateway verifies
    it again and binds `patient_id` to the identity token; the mock also verifies
@@ -182,6 +187,10 @@ Implemented:
   and analytics from Neon. The worker pauses its media when authenticated staff
   joins and records the transfer once. On hangup it persists each turn's text
   with its timing, so the staff call detail shows the conversation transcript.
+  The staff console also lists booked slots from the same appointment table the
+  voice agent writes (`GET /api/appointments`), so a booking committed during a
+  call appears to the front desk; DOCTOR accounts are scoped to their own
+  dentist profile.
 - KB with approved clinic content and attributed MedQuAD sources, ingestion
   script, and LiveKit token helper.
 - Contract-complete mock, kept for offline contract tests (identity/confirmation

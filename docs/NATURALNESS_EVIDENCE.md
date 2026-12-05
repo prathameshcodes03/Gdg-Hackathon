@@ -23,8 +23,13 @@ provider's WebRTC guidance as a starting point. [Sarvam LiveKit guide](https://d
   segment, and a 0.5 speech-onset threshold. It receives clinic and dental
   vocabulary hints to help recognize service names.
 - LiveKit has a 220 ms minimum and 2 s maximum endpointing delay, semantic
-  turn detection, adaptive interruption, and speculative LLM generation.
-  TTS starts after the turn is committed to avoid audible false starts.
+  turn detection, and adaptive interruption. Preemptive (speculative) LLM
+  generation is disabled: it can start a reply, and therefore a
+  `get_confirmation_ref` tool call, before the final caller transcript reaches
+  the code-owned confirmation gate. The live browser booking call reproduced
+  that race, so the confirmation invariant takes priority over the few hundred
+  milliseconds it saves. TTS also starts only after the turn is committed, to
+  avoid audible false starts.
 - Bulbul v4 Flash speaks at 0.95 pace for appointment details and streams
   24 kHz PCM. The first buffer starts at 30 characters. Sentence
   boundaries and short clauses give the synthesizer clearer phrasing.
@@ -65,5 +70,5 @@ worker's usual Sarvam configuration.
 python scripts/naturalness_probe.py --output-dir recordings/naturalness
 ```
 
-The agent test suite recorded 258 passed and 2 skipped. A live request also
+The agent test suite recorded 267 passed and 2 skipped. A live request also
 confirmed that the conversation model accepted the generation settings.

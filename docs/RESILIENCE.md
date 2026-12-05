@@ -676,14 +676,15 @@ Recorded verification (2026-12-05):
 
 | Check | Result |
 | --- | --- |
-| Full backend suite | `188 passed` |
-| Agent suite | 258 passed, 2 skipped |
+| Full backend suite | `200 passed` |
+| Agent suite | 267 passed, 2 skipped |
 | Frontend helpers | 11/11 `node --test`; production build passes |
 | Backend benchmark (20 clients, 20 s) | 6,124 requests; 0 5xx; 5,966/5,966 429s with `Retry-After`; 139/15 cache hits/misses in the limited run |
 | Worker distribution | `worker-0` and `worker-1` handled one live call each; grounded 6 PM replies; 1,594 / 2,492 ms |
 | Evidence | [`../evidence/resilience/`](../evidence/resilience/) |
 | Live agent | LiveKit Cloud `dental-agent` (ap-south, free tier) answered a live smoke call with grounded Saturday 6 PM | [Deployment](DEPLOYMENT.md) |
 | Live browser E2E | Vercel login → `/call` → faked microphone → cloud agent answer in the UI | [`../evidence/browser-live/`](../evidence/browser-live/) |
+| Live deployment scenarios | Hours, out-of-KB refusal, Hinglish, booking, admin visibility, reschedule, and cancel against the deployed frontend, cloud worker, gateway, and Neon; all passed | [`../evidence/browser-live-scenarios/final/`](../evidence/browser-live-scenarios/final/) |
 
 Deliberate gaps and approximations:
 

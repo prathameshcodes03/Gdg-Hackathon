@@ -30,8 +30,11 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 GRANT_ID_BYTES = 24
@@ -140,6 +143,56 @@ def confirmation_grant_id(*, ref: str, secret: str) -> str | None:
         return None
     grant_id = _canon(payload.get("jti"))
     return grant_id or None
+
+
+def confirmation_state_dir() -> Path:
+    """Directory shared by the agent process and its MCP subprocess.
+
+    The minted reference is a 300+ character bearer token. Speech models
+    routinely mangle it while copying it into a tool argument: the live worker
+    minted 323 characters and the MCP received 313 or 325. Writing the token
+    here and reading it in the subprocess removes the copy entirely.
+    """
+    configured = os.getenv("CONFIRMATION_STATE_DIR", "").strip()
+    base = Path(configured) if configured else Path(tempfile.gettempdir()) / "dentora-confirmations"
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _pending_ref_path(call_id: str) -> Path:
+    safe = "".join(ch for ch in (call_id or "") if ch.isalnum() or ch in "-_") or "call"
+    return confirmation_state_dir() / f"{safe}.ref"
+
+
+def write_pending_ref(call_id: str, ref: str) -> None:
+    path = _pending_ref_path(call_id)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(ref, encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
+
+
+def read_pending_ref(call_id: str) -> str:
+    try:
+        return _pending_ref_path(call_id).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def clear_pending_ref(call_id: str) -> None:
+    try:
+        _pending_ref_path(call_id).unlink()
+    except OSError:
+        pass
+
+
+def confirmation_payload(ref: str, secret: str) -> dict | None:
+    """Return the signed payload, or ``None`` when the signature is invalid.
+
+    Diagnostics use this to name which binding failed. The payload is a bearer
+    capability: never log the whole dict, only the field that was compared.
+    """
+    return _verified_payload(ref, secret)
 
 
 def confirmation_patient_id(*, ref: str, secret: str) -> str | None:

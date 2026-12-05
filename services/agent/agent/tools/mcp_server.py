@@ -15,6 +15,7 @@ import os
 import random
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 import asyncpg
@@ -23,7 +24,10 @@ from mcp.server.mcpserver import MCPServer
 
 from agent import metrics
 from agent.confirmation import (
+    clear_pending_ref,
     confirmation_patient_id,
+    confirmation_payload,
+    read_pending_ref,
     target_for,
     verify_confirmation_ref,
 )
@@ -270,6 +274,33 @@ async def _record(
     )
 
 
+def _canon(value: Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def _clean_confirmation_ref(value: str) -> str:
+    """Undo the copy damage a spoken-model tool call tends to add.
+
+    The reference is an opaque bearer token echoed by the LLM. It arrives with
+    quotes, backticks, whitespace, or a sentence-ending period often enough to
+    matter; none of those characters occur at the end of a valid reference.
+    """
+    ref = (value or "").strip()
+    ref = ref.strip("\"'`").strip()
+    return ref.rstrip(".,;:!?")
+
+
+def _call_id(value: str) -> str:
+    """The subprocess is per-call, so its env call id is authoritative."""
+    return TELEMETRY_CALL_ID or (value or "").strip()
+
+
+def _target_dict(value: Any) -> dict[str, str] | None:
+    if not isinstance(value, dict):
+        return None
+    return {str(key): _canon(item) for key, item in value.items()}
+
+
 def _confirmation_error(
     confirmation_ref: str,
     call_id: str,
@@ -291,15 +322,55 @@ def _confirmation_error(
     )
     if valid:
         return None
+    reason = _confirmation_failure_reason(confirmation_ref, call_id, action, target)
+    # Never log the reference itself: it is a bearer capability. The reason and
+    # the non-secret target are enough to diagnose a mismatch.
+    logger.warning(
+        "confirmation denied | reason=%s call=%s action=%s ref_len=%d target=%s",
+        reason,
+        call_id,
+        action,
+        len(confirmation_ref or ""),
+        target,
+    )
     return {
         "ok": False,
         "status": 403,
+        "reason": reason,
         "error": (
             "caller confirmation missing, expired, or not bound to this exact "
             "patient/action/target. Do not claim success. Re-arm with "
             "prepare_action and ask again."
         ),
     }
+
+
+def _confirmation_failure_reason(
+    confirmation_ref: str,
+    call_id: str,
+    action: str,
+    target: dict[str, str],
+) -> str:
+    payload = confirmation_payload(confirmation_ref, CONFIRMATION_SECRET)
+    if payload is None:
+        return "signature"
+    if not _canon(payload.get("patient_id")):
+        return "patient_binding"
+    if payload.get("call_id") != call_id:
+        return "call_id"
+    if payload.get("action") != action:
+        return "action"
+    if _target_dict(payload.get("target")) != _target_dict(target):
+        return "target"
+    try:
+        not_expired = int(payload.get("exp", 0)) >= int(time.time())
+    except (TypeError, ValueError):
+        return "expiry"
+    if not not_expired:
+        return "expired"
+    if not _canon(payload.get("jti")):
+        return "grant"
+    return "signature"
 
 
 def _auth_headers(verification_token: str, call_id: str, confirmation_ref: str = "") -> dict[str, str]:
@@ -466,7 +537,19 @@ async def get_availability(
         params["date_from"] = date_from
     if date_to:
         params["date_to"] = date_to
-    return await _call("GET", "/availability", params=params)
+    result = await _call("GET", "/availability", params=params)
+    if result.get("ok") and isinstance(result.get("data"), dict):
+        # Compute the weekday here instead of leaving it to the conversation
+        # model: the live browser call read a Monday slot back as "Sunday".
+        for slot in result["data"].get("slots", []):
+            starts_at = slot.get("starts_at") or slot.get("slot_id")
+            if not starts_at:
+                continue
+            try:
+                slot["weekday"] = datetime.fromisoformat(starts_at).strftime("%A")
+            except (TypeError, ValueError):
+                continue
+    return result
 
 
 @mcp.tool()
@@ -565,6 +648,13 @@ async def book_appointment(
         idempotency_key: Unique key for this booking attempt; reuse it on retry.
         confirmation_ref: Reference from get_confirmation_ref after the caller said yes.
     """
+    call_id = _call_id(call_id)
+    # The model can mangle this long opaque token while copying it (the live
+    # worker minted 323 characters and the tool received 313/325). The agent
+    # writes the exact value per call; prefer that, and keep the argument as a
+    # fallback for direct tool calls and tests.
+    confirmation_ref = read_pending_ref(call_id) or _clean_confirmation_ref(confirmation_ref)
+    started = time.perf_counter()
     deny = _confirmation_error(
         confirmation_ref,
         call_id,
@@ -572,8 +662,14 @@ async def book_appointment(
         target_for("book", service_id=service_id, slot_id=slot_id),
     )
     if deny:
+        await _record(
+            call_id,
+            "book_appointment",
+            {"service_id": service_id, "slot_id": slot_id, "idempotency_key": idempotency_key},
+            deny,
+            started,
+        )
         return deny
-    started = time.perf_counter()
     result = await _call(
         "POST",
         "/appointments",
@@ -592,6 +688,7 @@ async def book_appointment(
         started,
     )
     if result.get("ok"):
+        clear_pending_ref(call_id)
         await metrics.mark_resolved(call_id)
     return result
 
@@ -615,6 +712,13 @@ async def reschedule_appointment(
         idempotency_key: Unique key for this attempt; reuse it on retry.
         confirmation_ref: Reference from get_confirmation_ref after the caller said yes.
     """
+    call_id = _call_id(call_id)
+    # The model can mangle this long opaque token while copying it (the live
+    # worker minted 323 characters and the tool received 313/325). The agent
+    # writes the exact value per call; prefer that, and keep the argument as a
+    # fallback for direct tool calls and tests.
+    confirmation_ref = read_pending_ref(call_id) or _clean_confirmation_ref(confirmation_ref)
+    started = time.perf_counter()
     deny = _confirmation_error(
         confirmation_ref,
         call_id,
@@ -626,8 +730,14 @@ async def reschedule_appointment(
         ),
     )
     if deny:
+        await _record(
+            call_id,
+            "reschedule_appointment",
+            {"appointment_id": appointment_id, "new_slot_id": new_slot_id},
+            deny,
+            started,
+        )
         return deny
-    started = time.perf_counter()
     result = await _call(
         "POST",
         f"/appointments/{appointment_id}/reschedule",
@@ -642,6 +752,7 @@ async def reschedule_appointment(
         started,
     )
     if result.get("ok"):
+        clear_pending_ref(call_id)
         await metrics.mark_resolved(call_id)
     return result
 
@@ -663,6 +774,13 @@ async def cancel_appointment(
         idempotency_key: Unique key for this attempt; reuse it on retry.
         confirmation_ref: Reference from get_confirmation_ref after the caller said yes.
     """
+    call_id = _call_id(call_id)
+    # The model can mangle this long opaque token while copying it (the live
+    # worker minted 323 characters and the tool received 313/325). The agent
+    # writes the exact value per call; prefer that, and keep the argument as a
+    # fallback for direct tool calls and tests.
+    confirmation_ref = read_pending_ref(call_id) or _clean_confirmation_ref(confirmation_ref)
+    started = time.perf_counter()
     deny = _confirmation_error(
         confirmation_ref,
         call_id,
@@ -670,8 +788,14 @@ async def cancel_appointment(
         target_for("cancel", appointment_id=appointment_id),
     )
     if deny:
+        await _record(
+            call_id,
+            "cancel_appointment",
+            {"appointment_id": appointment_id},
+            deny,
+            started,
+        )
         return deny
-    started = time.perf_counter()
     result = await _call(
         "POST",
         f"/appointments/{appointment_id}/cancel",
@@ -680,6 +804,7 @@ async def cancel_appointment(
     )
     await _record(call_id, "cancel_appointment", {"appointment_id": appointment_id}, result, started)
     if result.get("ok"):
+        clear_pending_ref(call_id)
         await metrics.mark_resolved(call_id)
     return result
 

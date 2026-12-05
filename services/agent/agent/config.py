@@ -174,10 +174,15 @@ class Settings(BaseSettings):
     # pass through. It requires VAD, so this worker keeps LiveKit's default VAD.
     turn_interruption_enabled: bool = True
     turn_interruption_mode: str = "adaptive"
-    # Preemptive LLM generation removes dead air before the turn is committed.
-    # Preemptive TTS stays off: speaking a reply that is discarded when the
-    # caller keeps talking is a false start, not a natural turn.
-    turn_preemptive_generation: bool = True
+    # Preemptive generation is off. It starts the reply before the turn is
+    # committed, which let a get_confirmation_ref tool call run before the
+    # final caller transcript reached the code-owned gate (the live browser
+    # booking call reproduced this: the gate granted one millisecond after the
+    # model had already asked for a reference). The confirmation invariant is
+    # worth more than the few hundred milliseconds it saves. Preemptive TTS
+    # stays off too: speaking a reply that is discarded when the caller keeps
+    # talking is a false start, not a natural turn.
+    turn_preemptive_generation: bool = False
     turn_preemptive_tts: bool = False
 
     # Safety / observability

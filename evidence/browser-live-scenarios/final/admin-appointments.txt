@@ -1,0 +1,65 @@
+Dentora Dental Clinic
+Admin dashboard
+Handoffs
+Appointments
+Call history
+Analytics
+Patient Desk
+Sign out
+STAFF CONSOLE
+Appointments
+Profile
+admin@gmail.com
+ADMIN
+
+CLINIC SCHEDULE
+
+Appointments
+
+Every slot booked at the clinic, including bookings the voice agent commits during a call.
+
+Refresh
+From
+To
+Status
+All statuses
+Confirmed
+Cancelled
+Completed
+No-show
+
+2 appointments · updated 02:04 am · refreshes every 10 seconds
+
+CONFIRMED
+DCL-2EF12F89-E497
+
+2026-12-07 · 09:00–09:45
+
+Teeth cleaning · Dr. Ananya Mehta
+
+Priya Sharma
+
++919000000101
+
+Requested 01:59 am
+
+#22
+
+2026-12-07T09:00:00+05:30
+
+CANCELLED
+DCL-08ABB8A5-3073
+
+2026-12-08 · 11:00–11:30
+
+Dental consultation · Dr. Ananya Mehta
+
+Shraddha Kapoor
+
++91123456789
+
+Requested 11:20 pm
+
+#1
+
+2026-12-08T11:00:00+05:30

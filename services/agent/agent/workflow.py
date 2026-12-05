@@ -129,10 +129,24 @@ class CallState:
         patient_id: str,
         target: dict[str, str],
     ) -> None:
+        target = dict(target)
+        # Re-arming the exact same action/patient/target must not revoke a
+        # confirmation the caller already gave for it. Models routinely call
+        # prepare_action again on the turn where the caller says yes; resetting
+        # `confirmed` there made get_confirmation_ref refuse a valid yes on the
+        # live browser call. A different target still needs a fresh yes.
+        same = (
+            self.pending_action == action
+            and self.pending_patient_id == patient_id
+            and self.pending_target == target
+        )
         self.pending_action = action
         self.pending_summary = summary
         self.pending_patient_id = patient_id
-        self.pending_target = dict(target)
+        self.pending_target = target
+        if same and self.confirmed:
+            self.stage = Stage.EXECUTE
+            return
         self.confirmed = False
         self.stage = Stage.CONFIRM
 

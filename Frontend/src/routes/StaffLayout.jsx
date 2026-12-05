@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
+  CalendarDays,
   ClipboardList,
   LogOut,
   LayoutDashboard,
@@ -21,6 +22,7 @@ import { useProfile } from "../auth/ProfileContext";
 
 const STAFF_ROUTES = [
   { path: "/staff/handoffs", label: "Handoffs", icon: PhoneIncoming },
+  { path: "/staff/appointments", label: "Appointments", icon: CalendarDays },
   { path: "/staff/calls", label: "Call history", icon: ClipboardList },
   { path: "/staff/analytics", label: "Analytics", icon: BarChart3 },
 ];

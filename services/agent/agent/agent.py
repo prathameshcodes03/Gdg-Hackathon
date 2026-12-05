@@ -7,6 +7,7 @@ and when a confirmation reference may be minted.
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from pathlib import Path
@@ -17,12 +18,18 @@ from livekit.agents.llm import ToolError
 
 from . import metrics
 from .config import Settings
-from .confirmation import mint_confirmation_ref, target_for
+from .confirmation import (
+    confirmation_state_dir,
+    mint_confirmation_ref,
+    target_for,
+    write_pending_ref,
+)
 from .prompts import DISCLOSURE, build_system_prompt
 from .providers import build_turn_handling
-from .workflow import Action, CallState, Stage
+from .workflow import Action, CallState, Stage, is_affirmative
 
 _PROJECT_DIR = Path(__file__).resolve().parents[1]
+logger = logging.getLogger("agent")
 
 
 def _mcp_env(settings: Settings, call_id: str) -> dict[str, str]:
@@ -35,6 +42,9 @@ def _mcp_env(settings: Settings, call_id: str) -> dict[str, str]:
             "API_TIMEOUT_SECONDS": str(settings.api_timeout_seconds),
             "DATABASE_URL": settings.database_url,
             "CONFIRMATION_SECRET": settings.confirmation_secret,
+            # Same directory as the agent process, so the subprocess can read
+            # the minted reference without asking the model to copy it.
+            "CONFIRMATION_STATE_DIR": str(confirmation_state_dir()),
             "AGENT_GATEWAY_API_KEY": settings.agent_gateway_api_key or os.getenv("AGENT_GATEWAY_API_KEY", ""),
             "GOOGLE_API_KEY": settings.google_api_key,
             "EMBEDDING_MODEL": settings.embedding_model,
@@ -83,6 +93,47 @@ class DentalAgent(Agent):
         if event == "confirmation_granted":
             self.state.stage = Stage.EXECUTE
         return event
+
+    async def on_user_turn_completed(self, turn_ctx, new_message) -> None:
+        # The STT ``user_input_transcribed`` event can land after preemptive
+        # generation has already started the reply, which lets a tool call run
+        # against a gate that has not seen the caller's "yes" yet. This hook
+        # runs when the user turn is committed and before the LLM responds, so
+        # the gate is current for every turn.
+        text = getattr(new_message, "text_content", "") or ""
+        if text.strip():
+            self.handle_transcript(text)
+
+    def _latest_user_text(self) -> str:
+        try:
+            items = list(self.chat_ctx.items)
+        except Exception:  # no session attached (unit tests, early startup)
+            return ""
+        for item in reversed(items):
+            if getattr(item, "role", "") != "user":
+                continue
+            text = getattr(item, "text_content", "") or ""
+            if text.strip():
+                return text
+        return ""
+
+    def ensure_confirmation(self) -> bool:
+        """Re-check the committed user turn before minting a reference.
+
+        The confirmation gate is normally updated by the transcript event, but
+        that event is not ordered before the LLM's tool calls under preemptive
+        generation. The chat context always includes the committed user turn, so
+        the gate can recover the caller's actual words here. This does not widen
+        the gate: it applies the same ``is_affirmative`` rule to the same text.
+        """
+        if self.state.confirmed:
+            return True
+        if not self.state.pending_action:
+            return False
+        event = self.state.note_transcript(self._latest_user_text())
+        if event == "confirmation_granted":
+            self.state.stage = Stage.EXECUTE
+        return self.state.confirmed
 
     async def finalize(self) -> None:
         await metrics.finish_call(self.call_id)
@@ -142,6 +193,13 @@ class DentalAgent(Agent):
                 f"{action} requires an exact target; missing: {', '.join(missing)}"
             )
         self.state.arm_confirmation(action, summary.strip(), patient_key, target)
+        logger.info(
+            "prepare_action | action=%s target=%s confirmed=%s stage=%s",
+            action,
+            target,
+            self.state.confirmed,
+            self.state.stage.value,
+        )
         return (
             f"Armed {action} for patient {patient_key} with target "
             f"{target}. Ask the caller to confirm this exact summary: "
@@ -158,6 +216,16 @@ class DentalAgent(Agent):
         Returns:
             A signed reference to pass to the mutation tool as confirmation_ref.
         """
+        self.ensure_confirmation()
+        latest = self._latest_user_text()
+        logger.info(
+            "confirmation_ref requested | armed=%s confirmed=%s stage=%s latest_len=%d latest_affirmative=%s",
+            bool(self.state.pending_action),
+            self.state.confirmed,
+            self.state.stage.value,
+            len(latest),
+            is_affirmative(latest),
+        )
         if (
             not self.state.pending_action
             or not self.state.confirmed
@@ -176,6 +244,13 @@ class DentalAgent(Agent):
             target=self.state.pending_target,
             secret=self.settings.confirmation_secret,
         )
+        # Length only: the reference is a bearer capability, never log its body.
+        # Compare with the MCP denial's ref_len to spot a mangled copy.
+        logger.info("confirmation ref minted | len=%d action=%s", len(ref), action)
+        # The model must never relay this token through a tool argument: it
+        # mangles long opaque strings. The per-call MCP subprocess reads the
+        # exact value from this file instead.
+        write_pending_ref(self.call_id, ref)
         # Single use: a second mint requires a new explicit confirmation.
         self.state.pending_action = None
         self.state.pending_summary = None

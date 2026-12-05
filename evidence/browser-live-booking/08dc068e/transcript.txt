@@ -1,0 +1,26 @@
+system: Microphone verified. Connecting to the clinic receptionist…12:55 am
+system: Connected to the AI receptionist (session call-u25-3ba8d2c44aaa). The assistant will disclose AI use before it books, reschedules, or cancels anything.12:56 am
+agent: 
+agent: · 12:56 am
+Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+caller: · 12:56 am
+Hi, I would like to book a teeth cleaning appointment, please.
+agent: · 12:56 am
+Sure, I can help with that. Before I check the slots, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+caller: · 12:56 am
+My name is Priya Sharma. My date of birth is 15th January, 1990. My phone number is 9000000101.
+agent: · 12:56 am
+Got it, we have teeth cleaning for one thousand rupees, lasting forty-five minutes. Which day and time would you prefer?
+caller: · 12:57 am
+The earliest available appointment would be fine.
+agent: · 12:57 am
+The earliest slot is this Sunday, seventh December, at nine in the morning. I also have nine forty-five, ten, and ten thirty that same day. Would any of those work for you?
+caller: · 12:57 am
+The first option works for me, please.
+agent: · 12:57 am
+So I'll book your teeth cleaning for Sunday, seventh December, at nine in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+caller: · 12:57 am
+Yes, I confirm. Please go ahead and book it.
+agent: · 12:57 am
+All done. Your teeth cleaning is booked for Sunday, seventh December, at nine in the morning. Your booking reference is DCL-A5942077-9272. Is there anything else I can help you with?
+system: Voice session ended.12:58 am

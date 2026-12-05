@@ -156,8 +156,10 @@ def test_turn_handling_matches_research_and_sarvam_guide(
         "enabled": True,
         "mode": "adaptive",
     }
+    # Preemptive generation is off: it can start a tool call before the final
+    # caller transcript reaches the code-owned confirmation gate.
     assert options["preemptive_generation"] == {
-        "enabled": True,
+        "enabled": False,
         "preemptive_tts": False,
     }
     # Turn detection stays on the session's semantic detector.

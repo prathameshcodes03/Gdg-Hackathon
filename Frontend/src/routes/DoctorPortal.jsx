@@ -4,6 +4,7 @@ import { get, ENDPOINTS } from "../api";
 import { useProfile } from "../auth/ProfileContext";
 import ProfileAvatar from "../components/brand/ProfileAvatar";
 import { Panel } from "../components/ui/Panel";
+import Appointments from "./Appointments";
 
 const WEEKDAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -85,19 +86,11 @@ export function DoctorDashboard() {
 
 export function DoctorAppointments() {
   return (
-    <div className="mx-auto max-w-3xl">
-      <p className="mb-2 mt-0 text-xs font-bold uppercase tracking-[0.15em] text-primary">Doctor workspace</p>
-      <h2 className="mb-2 mt-0 font-display text-2xl font-bold tracking-tight text-ink">Appointments</h2>
-      <p className="mb-6 mt-0 text-sm text-muted">Appointments assigned to your dentist profile.</p>
-      <Panel>
-        <div className="flex items-start gap-3 rounded-2xl border border-[#E8EDEB] bg-[#F8FAF9] p-5">
-          <Info size={18} className="mt-0.5 shrink-0 text-primary" />
-          <div>
-            <h3 className="mb-1 mt-0 text-sm font-bold text-ink">Appointment listing needs a backend endpoint</h3>
-            <p className="m-0 text-sm leading-6 text-muted">The available API supports reading an individual appointment when its ID is known, but does not list appointments for the authenticated dentist. This page will not guess or expose another doctor’s records.</p>
-          </div>
-        </div>
-      </Panel>
+    <div className="mx-auto max-w-4xl">
+      <Appointments
+        title="Appointments"
+        description="Appointments assigned to your dentist profile. The clinic list is scoped to you by the API."
+      />
     </div>
   );
 }

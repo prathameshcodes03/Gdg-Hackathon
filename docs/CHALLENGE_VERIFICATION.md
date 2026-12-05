@@ -18,7 +18,7 @@ Cloud rooms. [Challenge brief](https://gdg-vcet.vercel.app/challenge)
 | Knowledge base and sandbox tools | [Agent setup](../services/agent/README.md), [clinic knowledge base](../services/agent/kb), [optional sandbox API](../services/mock_api) |
 | Three or more workflows | The clinic gateway supports hours, policy and FAQ, booking, rescheduling, cancellation, and human escalation. |
 | Architecture and performance choices | [Architecture](ARCHITECTURE.md) |
-| Regression suite | Agent suite: 258 passed, 2 skipped. Frontend 11/11 helper tests and a production build passes. Backend: 188 tests plus 9 gateway-auth security tests; needs `TEST_DATABASE_URL`. |
+| Regression suite | Agent suite: 267 passed, 2 skipped. Frontend 11/11 helper tests and a production build passes. Backend: 200 passed; needs `TEST_DATABASE_URL`. |
 | Simulated caller suite | [Live scenario harness](../services/agent/tests/live_verification/README.md) synthesizes caller speech with Sarvam TTS, joins over WebRTC, captures agent audio, and checks the database. Offline tests cover identity, confirmation, idempotency, and fault injection. |
 | Demonstration and fault recovery | Nine live headless scenarios plus the book/reschedule workflows, including injected 504 and slot-race 409 recovery. See [Live scenario verification](#live-scenario-verification-headless). |
 | Usage, latency and cost | The worker persists turn timing, provider usage, and turn transcripts in Neon. The staff analytics screen reads the aggregates, including cost per resolved call, from FastAPI. |
@@ -107,7 +107,7 @@ under one agent name. The design, knobs, and deliberate gaps are in
 | Caching | 139 hits / 15 misses during the limited run; 93.6% hit rate with limits off. | `benchmark.*` |
 | Batching / queue | `tool_events` 20 rows / 500 ms, bounded drop-oldest, call-end and MCP-shutdown flush; unit tests cover size, timer, overflow, and fail-open. | `services/agent/tests/test_call_telemetry.py` |
 | Load balancing | Two concurrent live calls landed on `worker-0` and `worker-1`; both gave grounded Saturday 6 PM answers (1,594 / 2,492 ms). | [`../evidence/resilience/worker_distribution.md`](../evidence/resilience/worker_distribution.md) |
-| Suites | Backend 188 passed; agent 258 passed, 2 skipped; frontend 11/11 helper tests and a passing production build. | This repository |
+| Suites | Backend 200 passed; agent 267 passed, 2 skipped; frontend 11/11 helper tests and a passing production build. | This repository |
 | Live agent | LiveKit Cloud `dental-agent` (ap-south, free tier) answered a live smoke call with grounded Saturday 6 PM. | [Deployment](DEPLOYMENT.md) |
 | Live browser E2E | Login on Vercel → `/call` → faked microphone → cloud agent answer in the UI. | [`../evidence/browser-live/`](../evidence/browser-live/) |
 
@@ -162,3 +162,36 @@ The browser evidence lives in [`../evidence/browser/`](../evidence/browser/)
 in this repository and in the dated folder adjacent to the checkout.
 Synthetic accounts, tickets, and call measurements were removed after
 verification.
+
+## Live deployment E2E (deployed links)
+
+On 2026-12-06 a headless browser with a faked microphone drove the deployed
+links: the Vercel React app, the LiveKit Cloud `dental-agent` worker, the Vercel
+FastAPI gateway, and Neon. No local backend or worker was used. All checks
+passed.
+
+| Scenario | Result | Observation |
+| --- | --- | --- |
+| Clinic hours | PASS | "Monday to Saturday from nine in the morning to six in the evening. Sunday is closed." |
+| Out-of-KB question | PASS | Refused a ferry-ticket question and offered a human; no fabricated answer. |
+| Hinglish | PASS | Understood the Devanagari question and answered "we are closed on Sundays" in English. |
+| Booking | PASS | Identity → slots → read-back → yes → `book_appointment ok` (201); appointment 22, `DCL-2EF12F89-E497`, 2026-12-07 09:00, CONFIRMED. |
+| Admin visibility | PASS | Admin opened `/staff/appointments` and saw the voice-agent booking with patient, service, dentist, slot, reference, and request time. |
+| Reschedule | PASS | Appointment 23 moved from 2026-12-08 10:00 to 2026-12-07 09:00; `reschedule_appointment ok`. |
+| Cancel | PASS | Appointment 23 changed to CANCELLED; `cancel_appointment ok`. |
+
+Evidence: [`../evidence/browser-live-scenarios/final/`](../evidence/browser-live-scenarios/final/)
+(logs, screenshots, staff console capture, and the booking session video).
+
+This run found and fixed two real defects:
+
+1. **Confirmation token copy.** The worker minted a 323-character signed
+   confirmation reference, but the speech model passed 313 or 325 characters to
+   the booking tool, so the MCP rejected the signature. The token now travels
+   through a per-call state file that the MCP subprocess reads; it never passes
+   through the model. `services/agent/tests/test_confirmation_race.py` pins it.
+2. **Staff appointment visibility.** There was no staff-facing appointment list;
+   only per-patient reads existed. `GET /api/appointments` (ADMIN sees the
+   clinic, DOCTOR is scoped) and `/staff/appointments` now show bookings made by
+   the browser or the voice agent. `Backend/tests/test_staff_appointments.py`
+   covers authorization and scoping.

@@ -1,0 +1,93 @@
+PASS login
+SCENARIO hours
+    said hours
+      caller: · 01:55 am
+What are the clinic opening hours?
+      agent: · 01:55 am
+We are open Monday to Saturday, from nine in the morning to six in the evening. Sunday is closed. Is there anything else I can help you with?
+PASS hours: · 01:55 am
+We are open Monday to Saturday, from nine in the morning to six in the evening. Sunday is closed. Is there anything else I can help you with?
+SCENARIO unsupported
+    said unsupported
+      caller: · 01:56 am
+Does your dental clinic validate ferry tickets for the island shuttle?
+      agent: · 01:56 am
+I am not sure about that, let me check with our team.
+      agent: · 01:56 am
+I do not have that information in our records. I can connect you with a human who can help. Would you like me to do that?
+PASS unsupported: · 01:56 am
+I do not have that information in our records. I can connect you with a human who can help. Would you like me to do that?
+    TOOL search_knowledge ok 2009 {"ok": true, "results": [{"score": 0.556, "source": "bright_smile.md", "content": "Please arrive ten minutes before your appointment for check-in. If you arrive more\nthan fifteen minutes late, your slot may be released to another patient and you may\nneed to rebook.\n\nThe standard appointment reminder is sent by SMS 24 hours before the visit.\n\n## Services and prices"}, {"score": 0.5515, "source": "bright_smile.md", "content": "Monday to Friday: 9:00 AM to 6:00 PM.\nSaturday: 9:00 AM to 2:00 
+SCENARIO hinglish
+    said hinglish
+      caller: · 01:57 am
+क्या आपका clinic रविवार को खुला है? Please answer in English.
+      agent: · 01:57 am
+No, we are closed on Sundays. We are open Monday to Saturday, from nine in the morning to six in the evening. Is there something else I can help you with?
+PASS hinglish: · 01:57 am
+No, we are closed on Sundays. We are open Monday to Saturday, from nine in the morning to six in the evening. Is there something else I can help you with?
+SCENARIO book
+    said book_intent
+      caller: · 01:57 am
+Hi, I would like to book a teeth cleaning appointment, please.
+      agent: · 01:57 am
+Sure, I can help with that. Before I check the slots, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+    said identity_priya
+      caller: · 01:57 am
+My name is Priya Sharma. My date of birth is 15th January, 1990. My phone number is 9000000101.
+      agent: · 01:58 am
+Great, we have a teeth cleaning service that takes forty-five minutes and costs one thousand rupees. When would you prefer to come in?
+    said earliest
+      caller: · 01:58 am
+The earliest available appointment would be fine.
+      agent: · 01:58 am
+The earliest slot is Monday, 7th December at 9:00 AM. There are also 9:45 AM and 10:00 AM that same morning. Would any of those work for you?
+    said first_option
+      caller: · 01:58 am
+The first option works for me, please.
+      agent: · 01:58 am
+So, I'll book a teeth cleaning appointment for you on Monday, 7th December at 9:00 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+    said yes_book
+      caller: · 01:59 am
+Yes, I confirm. Please go ahead and book it.
+      agent: · 01:59 am
+Done. Your teeth cleaning is booked for Monday, 7th December at 9:00 AM. Your reference number is DCL-2EF12F89-E497. Is there anything else I can help you with?
+FAIL admin_visibility: AssertionError: Locator expected to be visible
+Actual value: None
+Error: strict mode violation: get_by_role("heading", name="Appointments") resolved to 2 elements:
+    1) <h1 class="m-0 font-display text-base font-bold leading-tight text-ink sm:text-lg">Appointments</h1> aka get_by_role("banner").get_by_role("heading", name="Appointments")
+    2) <h1 class="m-0 font-display text-2xl font-bold tracking-tight text-ink">Appointments</h1> aka get_by_role("main").get_by_role("heading", name="Appointments")
+ 
+Call log:
+  - Expect "to_be_visible" get_by_role("heading", name="Appointments") with timeout 5000ms
+  - waiting for get_by_role("heading", name="Appointments")
+
+PASS book: {"id": 22, "status": "CONFIRMED", "start_dt_utc": "2026-12-07 03:30:00+00:00", "booking_reference": "DCL-2EF12F89-E497"}
+    TOOL verify_identity ok 918 {"ok": true, "data": {"token": "[redacted]", "verified": true, "customer_id": "90", "customer_name": "[redacted]"}, "status": 200}
+    TOOL book_appointment ok 6325 {"ok": true, "data": {"status": "booked", "replayed": false, "starts_at": "2026-12-07T09:00:00+05:30", "dentist_id": "3", "service_id": "2", "service_name": "Teeth cleaning", "appointment_id": "22", "booking_reference": "DCL-2EF12F89-E497"}, "status": 201}
+SCENARIO reschedule
+    said reschedule_intent
+      caller: · 02:00 am
+Hi, I need to reschedule my dental cleaning appointment please. Please move it to the earliest available slot.
+      agent: · 02:00 am
+Sure, I can help with that. First, I'll need to verify your identity. Could you share your full name, date of birth, and the phone number we have on file?
+    said identity_priya
+      caller: · 02:00 am
+My name is Priya Sharma. My date of birth is 15 January, 1990. My phone number is9000000101.
+      agent: · 02:01 am
+I can see your teeth cleaning appointment is currently on Monday, 7th December at 9:00 AM. The earliest open slot after that is Monday at 9:45 AM. Would you like me to move it to that time?
+    said which_appointment
+      caller: · 02:01 am
+The teeth cleaning appointment, please.
+      agent: · 02:01 am
+I'm sorry, I think the line broke there. Just to confirm, you'd like me to reschedule your teeth cleaning appointment to Monday, 7th December at 9:45 AM. Is that right?
+    said first_option
+      caller: · 02:01 am
+The first option works for me, please.
+      agent: · 02:01 am
+So, I'll move your teeth cleaning appointment from Monday, 7th December at 9:00 AM to Monday, 7th December at 9:45 AM. Please say yes if you want me to go ahead with that.
+    said first_option
+      caller: · 02:01 am
+The first option works for me, please.
+      agent: · 02:01 am
+I need a clear yes to confirm the change. Please say yes if you want me to reschedule your teeth cleaning to Monday, 7th December at 9:45 AM.

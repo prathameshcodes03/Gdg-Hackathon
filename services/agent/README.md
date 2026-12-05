@@ -103,8 +103,12 @@ recorded in [`docs/NATURALNESS_EVIDENCE.md`](../../docs/NATURALNESS_EVIDENCE.md)
   one or two short sentences; the ceiling only bounds a runaway monologue.
 - **Turn handling**: `DentalAgent` sets 0.22 s / 2.0 s endpointing, adaptive
   interruption (so "mm-hmm"/"right" backchannels do not stop the agent), and
-  preemptive LLM generation with preemptive TTS off. These are per-agent
-  overrides, so `main.py`'s `AgentSession` setup is unchanged.
+  preemptive generation off. Speculative generation can run a
+  `get_confirmation_ref` tool call before the final caller transcript reaches
+  the code-owned gate, so confirmation safety wins over the few hundred
+  milliseconds it saves. Preemptive TTS is off for the same false-start reason.
+  These are per-agent overrides, so `main.py`'s `AgentSession` setup is
+  unchanged.
 
 The bounded TTS check (four requests, one short paragraph) is:
 

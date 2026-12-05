@@ -95,7 +95,7 @@ def test_migration_from_empty_database_has_complete_model_schema():
             assert "uq_confirmation_grants_confirmation_id" in confirmation_indexes
             assert "ix_patients_identity_lookup" in {index["name"] for index in inspector.get_indexes("patients")}
             with engine.connect() as connection:
-                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008_profile_imagekit"
+                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009_phone_normalization"
                 assert connection.execute(text("SELECT extname FROM pg_extension WHERE extname='btree_gist'")).scalar_one() == "btree_gist"
                 assert connection.execute(text(
                     "SELECT conname FROM pg_constraint WHERE conname='excl_appointment_dentist_no_overlap'"
@@ -154,7 +154,7 @@ def test_upgrade_from_existing_0006_preserves_grants_and_existing_otp_tables():
                     text("SELECT count(*) FROM avatar_upload_challenges WHERE token_hash=:token_hash"),
                     {"token_hash": "c" * 64},
                 ).scalar_one() == 1
-                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008_profile_imagekit"
+                assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009_phone_normalization"
         finally:
             engine.dispose()
     finally:

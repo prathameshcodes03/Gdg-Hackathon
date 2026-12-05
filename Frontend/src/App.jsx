@@ -12,6 +12,7 @@ import Handoffs from "./routes/Handoffs";
 import Calls from "./routes/Calls";
 import CallDetail from "./routes/CallDetail";
 import Analytics from "./routes/Analytics";
+import Appointments from "./routes/Appointments";
 import Profile from "./routes/Profile";
 import DoctorLayout from "./routes/DoctorLayout";
 import { DoctorAppointments, DoctorDashboard, DoctorSchedule } from "./routes/DoctorPortal";
@@ -79,6 +80,7 @@ export default function App() {
             <Route path="calls" element={<Calls />} />
             <Route path="calls/:id" element={<CallDetail />} />
             <Route path="analytics" element={<Analytics />} />
+            <Route path="appointments" element={<Appointments />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

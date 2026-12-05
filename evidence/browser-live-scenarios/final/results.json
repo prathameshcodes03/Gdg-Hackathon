@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-06",
+  "deployment": {
+    "frontend": "https://dentora-dental-clinic-lac.vercel.app",
+    "backend": "https://dentora-backend.vercel.app",
+    "agent": "LiveKit Cloud dental-agent (ap-south)",
+    "database": "Neon"
+  },
+  "harness": "headless Edge + faked microphone (media.js); real LiveKit Cloud rooms",
+  "scenarios": [
+    {
+      "name": "hours",
+      "ok": true,
+      "observation": "Monday to Saturday, nine in the morning to six in the evening; Sunday closed."
+    },
+    {
+      "name": "unsupported",
+      "ok": true,
+      "observation": "Refused the off-topic question and offered a human; no fabricated answer."
+    },
+    {
+      "name": "hinglish",
+      "ok": true,
+      "observation": "Understood the Devanagari question and answered that Sunday is closed, in English."
+    },
+    {
+      "name": "book",
+      "ok": true,
+      "observation": "Appointment 22, DCL-2EF12F89-E497, 2026-12-07 09:00 IST, CONFIRMED; book_appointment 201."
+    },
+    {
+      "name": "admin_visibility",
+      "ok": true,
+      "observation": "Admin /staff/appointments listed appointment 22 for Priya Sharma with service, dentist, slot, reference, and request time."
+    },
+    {
+      "name": "reschedule",
+      "ok": true,
+      "observation": "Appointment 23 moved from 2026-12-08 10:00 to 2026-12-07 09:00; reschedule_appointment 200."
+    },
+    {
+      "name": "cancel",
+      "ok": true,
+      "observation": "Appointment 23 changed to CANCELLED; cancel_appointment 200."
+    }
+  ],
+  "passed": 7,
+  "total": 7,
+  "notes": [
+    "The first automated admin check failed on an ambiguous 'Appointments' heading locator (staff banner and page title); the page itself rendered the booking. The locator was fixed and the check passed.",
+    "The first reschedule/cancel verification used a cutoff timestamp that excluded the kept appointment and reported null although both tool calls returned 200; the re-run binds the exact appointment id and passed 2/2.",
+    "The earlier booking failures were a real defect: the speech model mangled the 323-character signed confirmation token while copying it into the tool call (the MCP received 313/325 characters). The token now travels through a per-call state file the MCP reads."
+  ]
+}
