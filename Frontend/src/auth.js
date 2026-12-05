@@ -30,8 +30,26 @@ export function getTokenRole() {
   }
 }
 
+export function dashboardForRole(role) {
+  if (role === "DOCTOR") return "/doctor/dashboard";
+  if (role === "ADMIN") return "/admin/dashboard";
+  return "/dashboard";
+}
+
 export async function registerPatient(data) {
   return request(ENDPOINTS.authRegister, { method: "POST", body: data });
+}
+
+export async function requestRegistrationOtp(email) {
+  return request("/api/auth/register/request-otp", {
+    method: "POST", body: { email },
+  });
+}
+
+export async function verifyRegistrationOtp(email, code) {
+  return request("/api/auth/register/verify-otp", {
+    method: "POST", body: { email, code },
+  });
 }
 
 export async function login(data) {
@@ -48,6 +66,30 @@ export function logout() {
 
 export async function getCurrentUser() {
   return request(ENDPOINTS.authMe, { method: "GET" });
+}
+
+export async function getProfile() {
+  return request("/api/profile", { method: "GET" });
+}
+
+export async function updateProfile(data) {
+  return request("/api/profile", { method: "PATCH", body: data });
+}
+
+export async function createAvatarUploadAuth(contentType) {
+  return request("/api/profile/avatar/upload-auth", {
+    method: "POST", body: { content_type: contentType },
+  });
+}
+
+export async function saveAvatar(fileId, uploadToken) {
+  return request("/api/profile/avatar", {
+    method: "PUT", body: { file_id: fileId, upload_token: uploadToken },
+  });
+}
+
+export async function removeAvatar() {
+  return request("/api/profile/avatar", { method: "DELETE" });
 }
 
 export { loadAccessToken };

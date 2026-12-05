@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, Menu, Phone, ShieldCheck, X, ArrowRight } from "lucide-react";
-import { getTokenRole, isAuthenticated, logout } from "../../auth";
+import { isAuthenticated, logout } from "../../auth";
 import { DentoraLogo } from "../brand/DentoraLogo";
 import { useToast } from "../ui/Toast";
+import ProfileAvatar from "../brand/ProfileAvatar";
+import { useProfile } from "../../auth/ProfileContext";
 
 const NAV_ITEMS = [
   { label: "How it works", hash: "#how-it-works" },
@@ -15,10 +17,11 @@ const NAV_ITEMS = [
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const auth = isAuthenticated();
-  const role = getTokenRole();
   const navigate = useNavigate();
   const location = useLocation();
   const { add } = useToast();
+  const { profile, user } = useProfile();
+  const role = profile?.role || user?.role;
 
   const handleSectionClick = (hash) => {
     setMobileOpen(false);
@@ -40,7 +43,8 @@ export default function Header() {
     navigate("/", { replace: true });
   };
 
-  const isStaffRole = role === "ADMIN" || role === "DOCTOR";
+  const portalPath = role === "DOCTOR" ? "/doctor/dashboard" : role === "ADMIN" ? "/admin/dashboard" : "/dashboard";
+  const portalLabel = role === "DOCTOR" ? "Doctor Portal" : role === "ADMIN" ? "Admin Portal" : "Patient Dashboard";
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/80 bg-surface/90 backdrop-blur-md" aria-label="Site header">
@@ -72,10 +76,14 @@ export default function Header() {
         <div className="hidden items-center gap-2.5 md:flex">
           {auth ? (
             <>
-              <NavLink to="/call" className="btn btn-ghost btn-sm" end>
-                Patient Desk
+              <NavLink to={portalPath} className="btn btn-ghost btn-sm">
+                {portalLabel}
               </NavLink>
-              {isStaffRole && (
+              <NavLink to="/profile" className="inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-soft" aria-label="My profile">
+                <ProfileAvatar profile={profile} />
+                <span className="hidden lg:inline">Profile</span>
+              </NavLink>
+              {role === "ADMIN" && (
                 <NavLink to="/staff/handoffs" className="btn btn-secondary btn-sm">
                   <ShieldCheck size={15} />
                   Staff Console
@@ -134,14 +142,21 @@ export default function Header() {
             {auth ? (
               <>
                 <NavLink
-                  to="/call"
+                  to="/profile"
+                  onClick={() => setMobileOpen(false)}
+                  className="btn btn-secondary btn-block"
+                >
+                  <ProfileAvatar profile={profile} />
+                  My profile
+                </NavLink>
+                <NavLink
+                  to={portalPath}
                   onClick={() => setMobileOpen(false)}
                   className="btn btn-primary btn-block"
-                  end
                 >
-                  Open Patient Desk
+                  {portalLabel}
                 </NavLink>
-                {isStaffRole && (
+                {role === "ADMIN" && (
                   <NavLink
                     to="/staff/handoffs"
                     onClick={() => setMobileOpen(false)}
