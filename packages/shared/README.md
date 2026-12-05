@@ -1,10 +1,10 @@
 # Shared types
 
-Generate from the backend's `/openapi.json` once FastAPI lands:
+Generate from the real backend's `/openapi.json`:
 
 ```bash
-npx openapi-typescript http://127.0.0.1:8001/openapi.json -o packages/shared/api.d.ts
+npx openapi-typescript http://127.0.0.1:8000/openapi.json -o packages/shared/api.d.ts
 ```
 
-The mock serves the same document, so the types can be generated today and
-regenerated when the real backend replaces it.
+The optional mock (`http://127.0.0.1:8001/openapi.json`) serves the agent contract
+and can be used for offline work.

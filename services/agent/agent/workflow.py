@@ -49,6 +49,11 @@ class CallState:
     stage: Stage = Stage.GREETING
     pending_action: Action | None = None
     pending_summary: str | None = None
+    # Exact operation/target armed by code before the caller confirms. The
+    # confirmation reference is minted from these, so a "yes" for one slot or
+    # appointment cannot authorize another.
+    pending_patient_id: str | None = None
+    pending_target: dict[str, str] | None = None
     confirmed: bool = False
     identity_attempts: int = 0
     verification_token: str | None = None
@@ -57,15 +62,25 @@ class CallState:
     last_tool_error: str | None = None
     history: list[dict] = field(default_factory=list)
 
-    def arm_confirmation(self, action: Action, summary: str) -> None:
+    def arm_confirmation(
+        self,
+        action: Action,
+        summary: str,
+        patient_id: str,
+        target: dict[str, str],
+    ) -> None:
         self.pending_action = action
         self.pending_summary = summary
+        self.pending_patient_id = patient_id
+        self.pending_target = dict(target)
         self.confirmed = False
         self.stage = Stage.CONFIRM
 
     def disarm(self) -> None:
         self.pending_action = None
         self.pending_summary = None
+        self.pending_patient_id = None
+        self.pending_target = None
         self.confirmed = False
         self.stage = Stage.COLLECT
 

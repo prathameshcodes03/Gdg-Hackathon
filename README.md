@@ -2,8 +2,8 @@
 
 GDG on Campus VCET Mini Hackathon entry. A browser-based voice agent for a dental
 clinic that books, reschedules, and cancels appointments through backend-verified
-workflows, answers only from an approved knowledge base, and escalates to a human
-with context.
+workflows, answers policy/FAQ questions from an approved knowledge base and live
+clinic facts from structured backend tools, and escalates to a human with context.
 
 **Deadline:** 4 Dec 2026, 10:30 AM IST.
 **Branch:** `feat/ai-voice-agent-scaffold` — see `docs/IMPLEMENTATION_NOTES.md` for
@@ -16,58 +16,154 @@ what is built, what was verified, and what remains.
 | Transport | LiveKit Cloud rooms, browser WebRTC |
 | Agent runtime | `livekit-agents==1.9.1` (Python) |
 | Voice | Sarvam Saaras v4 streaming STT + Bulbul v4 Flash TTS (`enhi` voice) |
-| LLM | Gemini 3.8 Flash free tier; Groq `gpt-oss-120b` fallback |
+| LLM | Sarvam `sarvam-105b-conversations` (OpenAI-compatible); Gemini 3.8 Flash / Groq `gpt-oss-120b` explicit overrides |
 | Turn-taking | `inference.TurnDetector()` + adaptive barge-in |
 | Knowledge | pgvector on Neon, strict refusal below threshold |
-| Tools | MCP stdio server over the FastAPI contract |
+| Tools | MCP stdio server over the FastAPI `/api/agent` gateway |
+| Backend | FastAPI + SQLAlchemy + Alembic (`Backend/`) |
 | Database | Neon Postgres |
 | Deploy | Agent on LiveKit Cloud; React on Vercel; FastAPI on a non-sleeping host |
 
 ## Layout
 
 ```
+Backend/               Real FastAPI backend (business schema, auth, agent gateway)
 apps/web/              React TS client (owned by the UI teammates)
-services/api/          Real FastAPI backend (owned by the backend teammate)
-services/mock_api/     Contract-complete mock used until the real API lands
+services/mock_api/     Contract-complete mock, optional for offline contract tests
 services/agent/        AI pipeline: LiveKit agent, MCP server, RAG, metrics
 packages/shared/       Generated OpenAPI types
-db/migrations/         0001 business schema, 0002 agent schema
+db/migrations/         0002 agent-owned schema (0001 is a deprecated no-op)
 docs/                  Architecture, contract, decisions
 ```
 
 ## Quickstart
 
-```bash
-cp .env.example .env          # fill in the keys you own
+Python 3.12 is recommended. The commands below are Windows `cmd` and call the venv
+interpreter directly, so activation is optional. In Windows PowerShell run the
+same commands without the `::` comment lines. On macOS/Linux use `.venv/bin/python`
+and `cp` instead of `.venv\Scripts\python.exe` and `copy`.
 
-# 1. Mock backend
-python -m venv .venv
-. .venv/bin/activate            # MSYS2/Git Bash; .venv/Scripts/activate for standard Python
-pip install "fastapi[standard]" uvicorn
-uvicorn services.mock_api.app:app --port 8001 --reload
+```bat
+:: 0. One venv for backend + agent
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install -r Backend\requirements.txt
+.venv\Scripts\python.exe -m pip install -e "services/agent[dev]"
 
-# 2. Agent worker (Python 3.12 recommended)
-cd services/agent
-pip install -e ".[dev]"
-python -m agent.main dev
-
-# 3. Frontend token (dev helper)
-python services/agent/scripts/mint_token.py --room demo --identity caller
+:: 1. Configuration. Both services load this repo-root .env regardless of CWD.
+copy .env.example .env
+:: fill DATABASE_URL, LIVEKIT_*, SARVAM_API_KEY, GOOGLE_API_KEY
+:: LLM_PROVIDER defaults to sarvam; Google embeddings still need GOOGLE_API_KEY
 ```
 
+For anything beyond local development (`ENVIRONMENT=production`), replace the
+placeholder secrets before starting either process: set a strong `JWT_SECRET_KEY`
+(>= 32 chars) and a strong `CONFIRMATION_SECRET` shared by the agent worker, its
+MCP stdio subprocess, and the backend. The backend refuses to boot in production
+with the committed `dev-change-me` / `change-me-*` placeholders.
+
+Apply schema in this order (business migrations first, then the agent-owned
+pgvector tables, then demo data):
+
+```bat
+:: 2. Business schema (Alembic needs DATABASE_URL)
+cd Backend
+..\.venv\Scripts\python.exe -m alembic upgrade head
+cd ..
+
+:: 3. Agent schema: pgvector extension + calls/turns/tool_events/kb_chunks/prices
+.venv\Scripts\python.exe services\agent\scripts\apply_agent_schema.py
+
+:: 4. Idempotent demo clinic, dentists, services
+cd Backend
+..\.venv\Scripts\python.exe seed.py
+cd ..
+
+:: 5. Optional knowledge-base ingest (needs DATABASE_URL + GOOGLE_API_KEY)
+.venv\Scripts\python.exe services\agent\scripts\ingest_kb.py --dry-run
+.venv\Scripts\python.exe services\agent\scripts\ingest_kb.py
+```
+
+`apply_agent_schema.py` is a Windows-friendly, idempotent alternative to
+`psql "$DATABASE_URL" -f db/migrations/0002_agent.sql`.
+
+Run the backend and the agent in separate terminals, each starting from the repo
+root:
+
+```bat
+:: terminal A — real FastAPI backend on :8000
+cd Backend
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+With the backend running, enroll a demo caller. The agent verifies **name + DOB +
+phone**, so a record without a DOB fails closed. Use synthetic demo data only,
+never real patient information:
+
+```bat
+curl -X POST http://127.0.0.1:8000/api/patients ^
+  -H "Content-Type: application/json" ^
+  -d "{\"full_name\":\"Asha Rao\",\"contact_number\":\"+919876543210\",\"date_of_birth\":\"1987-04-12\"}"
+```
+
+An anonymous `POST /api/patients` may enroll a DOB only when it creates a **new**
+record. Re-posting an existing name + phone returns that record unchanged and
+never assigns or overwrites its DOB. A legacy record that predates migration
+`0005` stays NULL-DOB and fails voice verification closed until clinic staff
+enroll it through `PATCH /api/admin/patients/{id}/date-of-birth` (ADMIN JWT
+required; see `Backend/README.md`).
+
+A fresh demo needs **no** admin account: the `POST` above creates a new record
+with its DOB already set. An ADMIN user is only needed to enroll an **existing**
+legacy record, and is optional otherwise. Create one with
+`cd Backend && python -m app.cli bootstrap-admin` (see
+[Admin bootstrap](Backend/README.md#admin-bootstrap-first-admin)).
+
+```bat
+:: terminal B — preflight (add --live once keys exist), then the worker
+.venv\Scripts\python.exe services\agent\scripts\preflight.py
+.venv\Scripts\python.exe services\agent\scripts\preflight.py --live
+cd services\agent
+..\..\.venv\Scripts\python.exe -m agent.main dev
+```
+
+```bat
+:: terminal C — browser token; default room is unique per run,
+:: pass --room <name> to reuse one.
+.venv\Scripts\python.exe services\agent\scripts\mint_token.py --identity caller
+```
+
+`preflight.py` is offline by default: it validates provider selection and
+credentials, a loopback backend/database, pgvector and the embedding dimension,
+and never calls a hosted provider. `--live` adds bounded read-only probes for
+Sarvam/Gemini/Groq, Google embeddings, the actual configured Sarvam TTS plugin, and LiveKit
+(no rooms or dispatches are created). The TTS probe is what proves
+`bulbul:v4-flash` is enabled on the account; if it is not, use the verified v3
+pair `SARVAM_TTS_MODEL=bulbul:v3` and `SARVAM_TTS_SPEAKER=simran` (v3 and v4-flash
+share no speaker names), then re-run with
+`--live --tts-model bulbul:v3 --tts-speaker simran`.
+
 The agent connects to a LiveKit room and calls the backend only through its MCP
-server. `API_BASE_URL` switches from the mock to the real FastAPI without code
-changes.
+server, which targets the real `/api/agent` gateway. `API_BASE_URL` and
+`API_PREFIX` switch to the optional mock without code changes:
+`API_BASE_URL=http://127.0.0.1:8001`, `API_PREFIX=`. On Git Bash/macOS/Linux,
+`make backend|agent|test|preflight|token` wraps the same commands.
 
 ## Safety invariants
 
-- Identity is verified by the backend before any protected read or mutation; the
-  verification token is short-lived and required by every mutation.
+- Identity is verified by the backend (name + DOB + phone) before any protected
+  read or mutation; the verification token is short-lived and required by every
+  mutation. A record without a DOB fails closed and is handed to a human.
 - Destructive actions require an explicit caller confirmation detected by code,
-  not by the LLM, and a signed, single-use confirmation reference.
+  not by the LLM, and a signed reference bound to the exact patient/action/target
+  plus a unique grant id. One confirmation authorizes at most one committed
+  mutation; retries replay only with the same grant and idempotency key.
 - The agent only claims success after the backend returns 2xx and the row is
-  persisted. On timeout it performs an idempotency lookup and never claims.
-- Answers come only from retrieved KB chunks; below-threshold questions are
-  refused and escalated.
+  persisted. On a timeout it says it could not confirm and never claims success;
+  an exact same-grant same-key retry is safe, but it does not perform an automatic
+  status lookup.
+- Policy/FAQ answers come only from retrieved KB chunks above the threshold;
+  live clinic facts (hours, services, prices, slots) come from the structured
+  backend tools. Below-threshold questions are refused and escalated.
 
 See `docs/ARCHITECTURE.md` and `docs/CONTRACT.md`.

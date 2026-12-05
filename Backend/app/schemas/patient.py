@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -9,6 +9,9 @@ class PatientCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=200)
     contact_number: str = Field(min_length=1, max_length=40)
     email: str | None = Field(default=None, max_length=200)
+    # Optional onboarding field. Existing clients that omit it keep working; the
+    # agent gateway requires a DOB match and fails closed for NULL records.
+    date_of_birth: date | None = None
 
     @field_validator("full_name")
     @classmethod

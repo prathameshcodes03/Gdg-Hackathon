@@ -15,6 +15,7 @@ import threading
 from datetime import date
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,7 @@ from app.models.appointment import (
     Appointment,
 )
 from app.models.audit_log import AuditLog
+from app.models.confirmation_grant import ConfirmationGrant
 from app.models.dentist import Dentist
 from app.models.idempotency import IdempotencyRecord
 from app.models.service import Service
@@ -59,6 +61,8 @@ from app.utils.datetime_utils import (
 )
 
 ENDPOINT_BOOK = "/api/appointments"
+ENDPOINT_RESCHEDULE = "/api/appointments/reschedule"
+ENDPOINT_CANCEL = "/api/appointments/cancel"
 booking_lock = threading.RLock()
 
 
@@ -92,6 +96,96 @@ def _canonical_request(
         sort_keys=True,
         separators=(",", ":"),
     )
+
+
+def _fingerprint(
+    *, endpoint: str, patient_id: int, target: dict, idempotency_key: str | None = None
+) -> str:
+    """Stable request fingerprint for grant/idempotency comparisons.
+
+    The grant id is deliberately *not* part of this hash. Including the client
+    idempotency key means the same grant cannot be replayed with a changed key,
+    while a new grant can still replay a legitimate same-key retry.
+    """
+    body = {"endpoint": endpoint, "patient_id": patient_id, "target": target}
+    if idempotency_key is not None:
+        body["idempotency_key"] = idempotency_key
+    return _sha256(json.dumps(body, sort_keys=True, separators=(",", ":"), default=str))
+
+
+def _claim_grant(
+    db: Session,
+    *,
+    confirmation_id: str,
+    endpoint: str,
+    patient_id: int,
+    request_hash: str,
+) -> tuple[bool, ConfirmationGrant]:
+    """Atomically claim a signed confirmation grant.
+
+    ``INSERT ... ON CONFLICT DO NOTHING`` is the cross-process mutex: a
+    concurrent caller with the same grant blocks until the owner commits or
+    rolls back, then either sees the committed row (replay) or wins the insert.
+    The row lives in the same transaction as the mutation, so a failure rolls
+    the grant back with it and a successful commit makes the grant durable.
+    """
+    statement = (
+        pg_insert(ConfirmationGrant)
+        .values(
+            confirmation_id=confirmation_id,
+            endpoint=endpoint,
+            patient_id=patient_id,
+            request_hash=request_hash,
+        )
+        .on_conflict_do_nothing(index_elements=["confirmation_id"])
+        .returning(ConfirmationGrant.id)
+    )
+    new_id = db.execute(statement).scalar_one_or_none()
+    if new_id is not None:
+        grant = db.get(ConfirmationGrant, new_id)
+        if grant is None:  # pragma: no cover - defensive
+            raise DatabaseError("Confirmation grant was not persisted.")
+        return True, grant
+
+    grant = db.scalars(
+        select(ConfirmationGrant).where(
+            ConfirmationGrant.confirmation_id == confirmation_id
+        )
+    ).one_or_none()
+    if grant is None:  # pragma: no cover - defensive
+        raise DatabaseError("Confirmation grant could not be resolved.")
+    return False, grant
+
+
+def _grant_replay(grant: ConfirmationGrant, request_hash: str) -> dict:
+    if grant.request_hash != request_hash:
+        raise ConflictError(
+            "This caller confirmation was already used for a different request; "
+            "ask the caller to confirm again."
+        )
+    if grant.response_body is None:
+        # The owner is still committing, or a previous attempt failed between
+        # claiming and storing the result. Never mutate twice: report a conflict
+        # so the caller retries the exact request.
+        raise ConflictError("This caller confirmation is already being processed.")
+    return {
+        "verified": True,
+        "replayed": True,
+        "appointment": json.loads(grant.response_body),
+    }
+
+
+def _attach_grant(
+    grant: ConfirmationGrant, *, appointment_id: int | None, payload: dict
+) -> None:
+    grant.appointment_id = appointment_id
+    grant.response_body = json.dumps(payload)
+
+
+def _replay_record(record: IdempotencyRecord, request_hash: str) -> dict:
+    if record.request_hash != request_hash:
+        raise ConflictError("idempotency_key reused with a different request payload.")
+    return json.loads(record.response_body or "{}")
 
 
 def _audit(
@@ -245,7 +339,7 @@ def book_appointment(
     db: Session, *, patient_id: int, service_id: int, dentist_id: int | None,
     appointment_date: str, start_time: str, idempotency_key: str,
     patient_token: str | None, current_user: User | None = None,
-    actor: str | None = None,
+    actor: str | None = None, confirmation_id: str | None = None,
 ) -> dict:
     resolved_actor = _resolve_actor(current_user, actor)
     day: date = parse_iso_date(appointment_date)
@@ -255,6 +349,16 @@ def book_appointment(
         appointment_date=fmt_date(day), start_time=parse_hhmm(start_time).strftime("%H:%M"),
     )
     request_hash = _sha256(canonical)
+    grant_hash = _fingerprint(
+        endpoint=ENDPOINT_BOOK,
+        patient_id=patient_id,
+        target={
+            "service_id": service_id,
+            "appointment_date": fmt_date(day),
+            "start_time": parse_hhmm(start_time).strftime("%H:%M"),
+        },
+        idempotency_key=idempotency_key,
+    )
 
     with booking_lock:
         db.rollback()  # end any implicit read txn before explicit begin
@@ -262,6 +366,22 @@ def book_appointment(
             with db.begin():
                 # authorization inside txn (JWT takes precedence; legacy token fallback)
                 _authorize_booking(db, patient_id, current_user, patient_token)
+
+                # A signed confirmation grant may authorize at most one committed
+                # mutation. Check it before any availability check so an exact
+                # retry replays even after the slot was cancelled/freed.
+                grant = None
+                if confirmation_id:
+                    created, grant = _claim_grant(
+                        db,
+                        confirmation_id=confirmation_id,
+                        endpoint=ENDPOINT_BOOK,
+                        patient_id=patient_id,
+                        request_hash=grant_hash,
+                    )
+                    if not created:
+                        return _grant_replay(grant, grant_hash)
+
                 service = get_active_service(db, service_id)
                 clinic = get_active_clinic(db)
                 tz = get_tz(clinic.timezone)
@@ -270,18 +390,23 @@ def book_appointment(
                 if day < clinic_today(tz):
                     raise ValidationError("appointment_date must not be in the past.")
 
-                # idempotency inside txn
+                # client-key idempotency inside txn (legacy/public retry semantics)
                 existing_idem = db.scalars(
                     select(IdempotencyRecord).where(
                         IdempotencyRecord.request_key == idempotency_key
                     )
                 ).first()
                 if existing_idem is not None:
-                    if existing_idem.request_hash != request_hash:
-                        raise ConflictError(
-                            "idempotency_key reused with a different request payload."
+                    stored = _replay_record(existing_idem, request_hash)
+                    if grant is not None:
+                        # Bind this fresh grant to the same committed result so it
+                        # cannot later authorize a different mutation.
+                        _attach_grant(
+                            grant,
+                            appointment_id=existing_idem.appointment_id,
+                            payload=stored,
                         )
-                    stored = json.loads(existing_idem.response_body or "{}")
+                    db.flush()
                     return {"verified": True, "replayed": True, "appointment": stored}
 
                 duration = service.duration_minutes
@@ -377,12 +502,24 @@ def book_appointment(
                         response_body=json.dumps(appointment_payload),
                     )
                 )
+                if grant is not None:
+                    _attach_grant(
+                        grant, appointment_id=appt.id, payload=appointment_payload
+                    )
                 db.flush()
                 appointment_id = appt.id
         except IntegrityError as exc:
             db.rollback()
-            # possible concurrent idempotency insert; replay if identical
-            replay = _try_replay_after_conflict(db, idempotency_key, request_hash)
+            # possible concurrent idempotency/grant insert; replay if identical
+            replay = _try_replay_after_conflict(
+                db,
+                idempotency_key,
+                request_hash,
+                confirmation_id=confirmation_id,
+                grant_request_hash=grant_hash,
+                endpoint=ENDPOINT_BOOK,
+                patient_id=patient_id,
+            )
             if replay is not None:
                 return replay
             raise ConflictError("Appointment conflicts with an existing record.") from exc
@@ -401,16 +538,72 @@ def book_appointment(
 
 
 def _try_replay_after_conflict(
-    db: Session, idempotency_key: str, request_hash: str
+    db: Session,
+    idempotency_key: str,
+    request_hash: str,
+    *,
+    confirmation_id: str | None = None,
+    grant_request_hash: str | None = None,
+    endpoint: str | None = None,
+    patient_id: int | None = None,
 ) -> dict | None:
-    rec = db.scalars(
-        select(IdempotencyRecord).where(IdempotencyRecord.request_key == idempotency_key)
-    ).first()
-    if rec is None:
-        return None
-    if rec.request_hash != request_hash:
-        raise ConflictError("idempotency_key reused with a different request payload.")
-    return {"verified": True, "replayed": True, "appointment": json.loads(rec.response_body or "{}")}
+    """Recover a unique-constraint race by replaying the committed winner.
+
+    Runs in a fresh transaction because the failed statement rolled the caller's
+    transaction back. A grant that exists with a matching fingerprint is
+    authoritative; otherwise the client-key record is. When only the client-key
+    record exists, bind the fresh grant to it so it is consumed exactly once.
+    """
+    db.rollback()
+    try:
+        with db.begin():
+            if confirmation_id and grant_request_hash is not None:
+                grant = db.scalars(
+                    select(ConfirmationGrant).where(
+                        ConfirmationGrant.confirmation_id == confirmation_id
+                    )
+                ).one_or_none()
+                if grant is not None:
+                    return _grant_replay(grant, grant_request_hash)
+
+            rec = db.scalars(
+                select(IdempotencyRecord).where(
+                    IdempotencyRecord.request_key == idempotency_key
+                )
+            ).first()
+            if rec is None:
+                return None
+            payload = _replay_record(rec, request_hash)
+
+            if confirmation_id and grant_request_hash is not None:
+                created, grant = _claim_grant(
+                    db,
+                    confirmation_id=confirmation_id,
+                    endpoint=endpoint or ENDPOINT_BOOK,
+                    patient_id=patient_id or 0,
+                    request_hash=grant_request_hash,
+                )
+                if created:
+                    _attach_grant(
+                        grant,
+                        appointment_id=rec.appointment_id,
+                        payload=payload,
+                    )
+                elif grant.request_hash != grant_request_hash:
+                    raise ConflictError(
+                        "This caller confirmation was already used for a different "
+                        "request; ask the caller to confirm again."
+                    )
+                elif grant.response_body is None:
+                    _attach_grant(
+                        grant,
+                        appointment_id=rec.appointment_id,
+                        payload=payload,
+                    )
+            return {"verified": True, "replayed": True, "appointment": payload}
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise DatabaseError("Failed to resolve a concurrent request.") from exc
 
 
 def _from_minutes_local(minutes: int):
@@ -438,10 +631,31 @@ def reschedule_appointment(
     db: Session, *, appointment_id: int, appointment_date: str, start_time: str,
     dentist_id: int | None, patient_token: str | None,
     current_user: User | None = None, actor: str | None = None,
+    idempotency_key: str | None = None,
+    confirmation_id: str | None = None,
 ) -> dict:
     resolved_actor = _resolve_actor(current_user, actor)
     day: date = parse_iso_date(appointment_date)
     start_min = _minutes_of_hhmm(start_time)
+    request_key = idempotency_key
+    if request_key is None and confirmation_id:
+        # An armed confirmation is itself a single-use request identity.
+        request_key = f"confirmation:{confirmation_id}"
+    target = {
+        "appointment_id": appointment_id,
+        "appointment_date": fmt_date(day),
+        "start_time": parse_hhmm(start_time).strftime("%H:%M"),
+    }
+    request_hash = _fingerprint(
+        endpoint=ENDPOINT_RESCHEDULE, patient_id=0, target=target
+    )
+    grant_hash = _fingerprint(
+        endpoint=ENDPOINT_RESCHEDULE,
+        patient_id=0,
+        target=target,
+        idempotency_key=request_key,
+    )
+    patient_id = None
 
     with booking_lock:
         db.rollback()
@@ -449,6 +663,54 @@ def reschedule_appointment(
             with db.begin():
                 appt = get_appointment_or_404(db, appointment_id)
                 _authorize_appointment_access(db, appt, current_user, patient_token, allow_doctor_assigned=False)
+                patient_id = appt.patient_id
+                request_hash = _fingerprint(
+                    endpoint=ENDPOINT_RESCHEDULE,
+                    patient_id=patient_id,
+                    target=target,
+                )
+                grant_hash = _fingerprint(
+                    endpoint=ENDPOINT_RESCHEDULE,
+                    patient_id=patient_id,
+                    target=target,
+                    idempotency_key=request_key,
+                )
+
+                # A signed confirmation grant may authorize one committed
+                # mutation. Check it before status/availability so an exact
+                # retry replays and a stale grant cannot undo a newer change.
+                grant = None
+                if confirmation_id:
+                    created, grant = _claim_grant(
+                        db,
+                        confirmation_id=confirmation_id,
+                        endpoint=ENDPOINT_RESCHEDULE,
+                        patient_id=patient_id,
+                        request_hash=grant_hash,
+                    )
+                    if not created:
+                        return _grant_replay(grant, grant_hash)
+
+                if request_key:
+                    existing_idem = db.scalars(
+                        select(IdempotencyRecord).where(
+                            IdempotencyRecord.request_key == request_key
+                        )
+                    ).first()
+                    if existing_idem is not None:
+                        stored = _replay_record(existing_idem, request_hash)
+                        if grant is not None:
+                            _attach_grant(
+                                grant,
+                                appointment_id=existing_idem.appointment_id,
+                                payload=stored,
+                            )
+                        db.flush()
+                        return {
+                            "verified": True,
+                            "replayed": True,
+                            "appointment": stored,
+                        }
 
                 if appt.status != STATUS_CONFIRMED:
                     raise InvalidStateError(
@@ -528,9 +790,37 @@ def reschedule_appointment(
                         },
                     },
                 )
+
+                appointment_payload = _serialize(db, appt)
+                if request_key:
+                    db.add(
+                        IdempotencyRecord(
+                            request_key=request_key,
+                            endpoint=ENDPOINT_RESCHEDULE,
+                            request_hash=request_hash,
+                            appointment_id=appt.id,
+                            response_body=json.dumps(appointment_payload),
+                        )
+                    )
+                if grant is not None:
+                    _attach_grant(
+                        grant, appointment_id=appt.id, payload=appointment_payload
+                    )
+                db.flush()
                 appointment_id = appt.id
         except IntegrityError as exc:
             db.rollback()
+            replay = _try_replay_after_conflict(
+                db,
+                request_key or "",
+                request_hash,
+                confirmation_id=confirmation_id,
+                grant_request_hash=grant_hash,
+                endpoint=ENDPOINT_RESCHEDULE,
+                patient_id=patient_id,
+            )
+            if replay is not None:
+                return replay
             raise ConflictError("Rescheduled slot conflicts with an existing appointment.") from exc
         except SQLAlchemyError as exc:
             db.rollback()
@@ -546,35 +836,147 @@ def reschedule_appointment(
 def cancel_appointment(
     db: Session, *, appointment_id: int, patient_token: str | None,
     current_user: User | None = None, actor: str | None = None,
+    idempotency_key: str | None = None,
+    confirmation_id: str | None = None,
 ) -> dict:
     resolved_actor = _resolve_actor(current_user, actor)
+    request_key = idempotency_key
+    if request_key is None and confirmation_id:
+        request_key = f"confirmation:{confirmation_id}"
+    target = {"appointment_id": appointment_id}
+    request_hash = _fingerprint(endpoint=ENDPOINT_CANCEL, patient_id=0, target=target)
+    grant_hash = _fingerprint(
+        endpoint=ENDPOINT_CANCEL,
+        patient_id=0,
+        target=target,
+        idempotency_key=request_key,
+    )
+    patient_id = None
     with booking_lock:
         db.rollback()
         try:
             with db.begin():
                 appt = get_appointment_or_404(db, appointment_id)
                 _authorize_appointment_access(db, appt, current_user, patient_token, allow_doctor_assigned=False)
-
-                if appt.status != STATUS_CONFIRMED:
-                    raise InvalidStateError(
-                        f"Cannot cancel appointment in status {appt.status}."
-                    )
-                if not _can_transition(appt.status, STATUS_CANCELLED):
-                    raise InvalidStateError("Invalid status transition.")
-
-                appt.status = STATUS_CANCELLED
-                appt.cancellation_timestamp = now_utc()
-                appt.updated_at = now_utc()
-                db.flush()
-
-                _verify_persisted(db, appt.id, expected_status=STATUS_CANCELLED)
-
-                _audit(
-                    db, appointment_id=appt.id, patient_id=appt.patient_id,
-                    action="APPOINTMENT_CANCELLED", actor=resolved_actor,
-                    details={"cancellation_timestamp": appt.cancellation_timestamp.isoformat()},
+                patient_id = appt.patient_id
+                request_hash = _fingerprint(
+                    endpoint=ENDPOINT_CANCEL, patient_id=patient_id, target=target
                 )
-                appointment_id = appt.id
+                grant_hash = _fingerprint(
+                    endpoint=ENDPOINT_CANCEL,
+                    patient_id=patient_id,
+                    target=target,
+                    idempotency_key=request_key,
+                )
+
+                grant = None
+                if confirmation_id:
+                    created, grant = _claim_grant(
+                        db,
+                        confirmation_id=confirmation_id,
+                        endpoint=ENDPOINT_CANCEL,
+                        patient_id=patient_id,
+                        request_hash=grant_hash,
+                    )
+                    if not created:
+                        return _grant_replay(grant, grant_hash)
+
+                if request_key:
+                    existing_idem = db.scalars(
+                        select(IdempotencyRecord).where(
+                            IdempotencyRecord.request_key == request_key
+                        )
+                    ).first()
+                    if existing_idem is not None:
+                        stored = _replay_record(existing_idem, request_hash)
+                        if grant is not None:
+                            _attach_grant(
+                                grant,
+                                appointment_id=existing_idem.appointment_id,
+                                payload=stored,
+                            )
+                        db.flush()
+                        return {
+                            "verified": True,
+                            "replayed": True,
+                            "appointment": stored,
+                        }
+
+                if appt.status == STATUS_CANCELLED:
+                    if confirmation_id is None:
+                        raise InvalidStateError(
+                            f"Cannot cancel appointment in status {appt.status}."
+                        )
+                    # A fresh confirmation for an already-finished cancellation
+                    # is a safe no-op. Consume it and return the same final state.
+                    appointment_payload = _serialize(db, appt)
+                    if request_key:
+                        db.add(
+                            IdempotencyRecord(
+                                request_key=request_key,
+                                endpoint=ENDPOINT_CANCEL,
+                                request_hash=request_hash,
+                                appointment_id=appt.id,
+                                response_body=json.dumps(appointment_payload),
+                            )
+                        )
+                    if grant is not None:
+                        _attach_grant(
+                            grant, appointment_id=appt.id, payload=appointment_payload
+                        )
+                    db.flush()
+                    appointment_id = appt.id
+                else:
+                    if appt.status != STATUS_CONFIRMED:
+                        raise InvalidStateError(
+                            f"Cannot cancel appointment in status {appt.status}."
+                        )
+                    if not _can_transition(appt.status, STATUS_CANCELLED):
+                        raise InvalidStateError("Invalid status transition.")
+
+                    appt.status = STATUS_CANCELLED
+                    appt.cancellation_timestamp = now_utc()
+                    appt.updated_at = now_utc()
+                    db.flush()
+
+                    _verify_persisted(db, appt.id, expected_status=STATUS_CANCELLED)
+
+                    _audit(
+                        db, appointment_id=appt.id, patient_id=appt.patient_id,
+                        action="APPOINTMENT_CANCELLED", actor=resolved_actor,
+                        details={"cancellation_timestamp": appt.cancellation_timestamp.isoformat()},
+                    )
+                    appointment_payload = _serialize(db, appt)
+                    if request_key:
+                        db.add(
+                            IdempotencyRecord(
+                                request_key=request_key,
+                                endpoint=ENDPOINT_CANCEL,
+                                request_hash=request_hash,
+                                appointment_id=appt.id,
+                                response_body=json.dumps(appointment_payload),
+                            )
+                        )
+                    if grant is not None:
+                        _attach_grant(
+                            grant, appointment_id=appt.id, payload=appointment_payload
+                        )
+                    db.flush()
+                    appointment_id = appt.id
+        except IntegrityError as exc:
+            db.rollback()
+            replay = _try_replay_after_conflict(
+                db,
+                request_key or "",
+                request_hash,
+                confirmation_id=confirmation_id,
+                grant_request_hash=grant_hash,
+                endpoint=ENDPOINT_CANCEL,
+                patient_id=patient_id,
+            )
+            if replay is not None:
+                return replay
+            raise ConflictError("Cancellation conflicts with an existing record.") from exc
         except SQLAlchemyError as exc:
             db.rollback()
             raise DatabaseError("Failed to cancel appointment.") from exc

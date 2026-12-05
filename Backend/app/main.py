@@ -1,7 +1,8 @@
 """FastAPI application for the AI Dental Clinic Receptionist backend.
 
 Receptionist only. No medical diagnosis, treatment recommendation, or
-prescription. No AI / voice / telephony / frontend in this phase.
+prescription. The AI voice agent reaches these services only through the
+`/api/agent` tool gateway (`app/api/agent.py`); it never touches the database.
 """
 from contextlib import asynccontextmanager
 
@@ -13,6 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import app.models  # noqa: F401 - register all models on Base.metadata
 from app.api import (
     admin,
+    agent,
     appointments,
     auth,
     availability,
@@ -75,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(admin.router)
     app.include_router(appointments.router)
+    app.include_router(agent.router)
 
     return app
 

@@ -17,18 +17,20 @@ from livekit.agents.llm import ToolError
 
 from . import metrics
 from .config import Settings
-from .confirmation import mint_confirmation_ref
+from .confirmation import mint_confirmation_ref, target_for
 from .prompts import DISCLOSURE, build_system_prompt
 from .workflow import Action, CallState, Stage
 
 _PROJECT_DIR = Path(__file__).resolve().parents[1]
 
 
-def _mcp_env(settings: Settings) -> dict[str, str]:
+def _mcp_env(settings: Settings, call_id: str) -> dict[str, str]:
     env = {key: str(value) for key, value in os.environ.items()}
     env.update(
         {
+            "MCP_TELEMETRY_CALL_ID": call_id,
             "API_BASE_URL": settings.api_base_url,
+            "API_PREFIX": settings.api_prefix,
             "API_TIMEOUT_SECONDS": str(settings.api_timeout_seconds),
             "DATABASE_URL": settings.database_url,
             "CONFIRMATION_SECRET": settings.confirmation_secret,
@@ -53,7 +55,7 @@ class DentalAgent(Agent):
                 mcp_server=mcp.MCPServerStdio(
                     command=sys.executable,
                     args=["-m", "agent.tools.mcp_server"],
-                    env=_mcp_env(settings),
+                    env=_mcp_env(settings, call_id),
                     cwd=str(_PROJECT_DIR),
                     # Embedding calls can take ~1-2s; the default is 5s.
                     client_session_timeout_seconds=30,
@@ -80,53 +82,105 @@ class DentalAgent(Agent):
 
     # ── Agent-side tools. These are the code-owned gates. ──────────
     @function_tool()
-    async def prepare_action(self, context: RunContext, action: str, summary: str) -> str:
+    async def prepare_action(
+        self,
+        context: RunContext,
+        action: str,
+        summary: str,
+        patient_id: str,
+        service_id: str = "",
+        slot_id: str = "",
+        appointment_id: str = "",
+        new_slot_id: str = "",
+    ) -> str:
         """Arm a destructive action so it can be confirmed by the caller.
+
+        The exact patient and target must be supplied now, before the caller
+        confirms. The confirmation reference is bound to them, so the same
+        "yes" cannot later authorize a different slot or appointment.
 
         Args:
             action: One of book, reschedule, cancel.
             summary: One sentence describing exactly what will change, including
                 the service, date, time, and clinic.
+            patient_id: The customer_id returned by verify_identity.
+            service_id: For book, the service id from get_services.
+            slot_id: For book, the exact slot_id from get_availability.
+            appointment_id: For reschedule/cancel, the appointment id.
+            new_slot_id: For reschedule, the exact new slot_id.
         """
         action = action.strip().lower()
         if action not in {"book", "reschedule", "cancel"}:
             raise ToolError("action must be book, reschedule, or cancel")
         if not summary.strip():
             raise ToolError("summary is required")
-        self.state.arm_confirmation(action, summary.strip())
+        patient_key = str(patient_id).strip()
+        if not patient_key or patient_key.lower() == "none":
+            raise ToolError(
+                "patient_id is required; pass the customer_id returned by verify_identity"
+            )
+        try:
+            target = target_for(
+                action,
+                service_id=service_id,
+                slot_id=slot_id,
+                appointment_id=appointment_id,
+                new_slot_id=new_slot_id,
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        missing = [key for key, value in target.items() if not value]
+        if missing:
+            raise ToolError(
+                f"{action} requires an exact target; missing: {', '.join(missing)}"
+            )
+        self.state.arm_confirmation(action, summary.strip(), patient_key, target)
         return (
-            f"Armed {action}. Ask the caller to confirm this exact summary: "
+            f"Armed {action} for patient {patient_key} with target "
+            f"{target}. Ask the caller to confirm this exact summary: "
             f"{summary.strip()} Do not execute until the caller says yes."
         )
 
     @function_tool()
     async def get_confirmation_ref(self, context: RunContext) -> str:
-        """Return a single-use confirmation reference after the caller has said yes.
+        """Return a one-shot confirmation reference after the caller has said yes.
+
+        The reference carries a unique signed grant id. It can authorize one
+        committed mutation; only an exact same-key retry replays its result.
 
         Returns:
             A signed reference to pass to the mutation tool as confirmation_ref.
         """
-        if not self.state.pending_action or not self.state.confirmed:
+        if (
+            not self.state.pending_action
+            or not self.state.confirmed
+            or not self.state.pending_patient_id
+            or not self.state.pending_target
+        ):
             raise ToolError(
-                "The caller has not confirmed. Ask them to confirm the summary first."
+                "The caller has not confirmed. Re-arm with prepare_action "
+                "(including the exact target) and ask them to confirm first."
             )
         action: Action = self.state.pending_action
         ref = mint_confirmation_ref(
             call_id=self.call_id,
             action=action,
+            patient_id=self.state.pending_patient_id,
+            target=self.state.pending_target,
             secret=self.settings.confirmation_secret,
         )
         # Single use: a second mint requires a new explicit confirmation.
         self.state.pending_action = None
         self.state.pending_summary = None
+        self.state.pending_patient_id = None
+        self.state.pending_target = None
         self.state.confirmed = False
         self.state.stage = Stage.EXECUTE
-        return (
-            f"Confirmation reference for {action}: {ref}. "
-            f"Pass it as confirmation_ref, with call_id={self.call_id} and the "
-            "verification_token returned by verify_identity. Only after the tool "
-            "returns ok = true may you tell the caller it succeeded."
-        )
+        # Return only the opaque token. When the reference was wrapped in a
+        # prose sentence, the realtime model reconstructed a JWT-shaped string
+        # instead of copying it, and the MCP boundary correctly rejected that
+        # malformed value. A bare token leaves nothing to reconstruct.
+        return ref
 
 
 def build_agent(call_id: str, settings: Settings) -> DentalAgent:

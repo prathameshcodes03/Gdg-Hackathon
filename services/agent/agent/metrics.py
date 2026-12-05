@@ -6,8 +6,11 @@ Metrics must never break a live call: every write fails open and logs.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
+import threading
+import weakref
 from typing import Any
 
 import asyncpg
@@ -22,24 +25,85 @@ TTS_INR_PER_CHAR = 0.002
 GEMINI_INR_PER_1M_INPUT = 63.0
 GEMINI_INR_PER_1M_OUTPUT = 315.0
 
-_pool: asyncpg.Pool | None = None
-_pool_lock = asyncio.Lock()
+# LiveKit's threaded job executor (used on Windows) runs each job in a new
+# thread with its own event loop. asyncpg pools and asyncio locks are bound to
+# the loop that created them, so one module-global pool breaks every call after
+# the first job's loop closes. Keep one pool/lock per running loop instead; a
+# job still gets pooling for all of its telemetry writes.
+_LOOP_STATE_ATTR = "_bright_smile_metrics_state"
+
+
+class _LoopState:
+    __slots__ = ("lock", "pool")
+
+    def __init__(self) -> None:
+        self.pool: asyncpg.Pool | None = None
+        self.lock = asyncio.Lock()
+
+
+_loop_refs: list[weakref.ReferenceType[asyncio.AbstractEventLoop]] = []
+_registry_lock = threading.Lock()
 _disabled = False
 
 
+def _terminate_pool(pool: asyncpg.Pool | None) -> None:
+    if pool is None:
+        return
+    try:
+        # terminate() is synchronous and tolerates a loop that already closed.
+        pool.terminate()
+    except Exception:  # noqa: BLE001 - cleanup must never break a call
+        logger.debug("metrics pool cleanup failed", exc_info=True)
+
+
+def _prune_closed_loops_locked() -> None:
+    """Drop pools whose event loop has closed. Caller holds _registry_lock."""
+    live: list[weakref.ReferenceType[asyncio.AbstractEventLoop]] = []
+    for ref in _loop_refs:
+        loop = ref()
+        if loop is None:
+            continue
+        if not loop.is_closed():
+            live.append(ref)
+            continue
+        state = getattr(loop, _LOOP_STATE_ATTR, None)
+        if state is not None:
+            _terminate_pool(state.pool)
+            state.pool = None
+            with contextlib.suppress(AttributeError):
+                delattr(loop, _LOOP_STATE_ATTR)
+    _loop_refs[:] = live
+
+
+def _current_loop_state() -> _LoopState:
+    loop = asyncio.get_running_loop()
+    state = getattr(loop, _LOOP_STATE_ATTR, None)
+    if state is not None:
+        return state
+    with _registry_lock:
+        state = getattr(loop, _LOOP_STATE_ATTR, None)
+        if state is None:
+            _prune_closed_loops_locked()
+            state = _LoopState()
+            setattr(loop, _LOOP_STATE_ATTR, state)
+            _loop_refs.append(weakref.ref(loop))
+        return state
+
+
 async def _get_pool() -> asyncpg.Pool | None:
-    global _pool, _disabled
+    global _disabled
     settings = get_settings()
     if not settings.metrics_enabled or _disabled:
         return None
-    if _pool is not None:
-        return _pool
-    async with _pool_lock:
-        if _pool is not None:
-            return _pool
+    state = _current_loop_state()
+    if state.pool is not None:
+        return state.pool
+    async with state.lock:
+        if state.pool is not None:
+            return state.pool
         try:
-            _pool = await asyncpg.create_pool(
-                settings.database_url,
+            state.pool = await asyncpg.create_pool(
+                settings.asyncpg_dsn,
                 min_size=0,
                 max_size=4,
                 command_timeout=5,
@@ -48,7 +112,7 @@ async def _get_pool() -> asyncpg.Pool | None:
             _disabled = True
             logger.warning("metrics disabled: %s", exc)
             return None
-    return _pool
+    return state.pool
 
 
 def estimate_cost(

@@ -9,8 +9,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    # Later files win, so the shared repo-root `.env` (also used by the agent
+    # worker) overrides `Backend/.env` for any value present in both. OS
+    # environment variables take precedence over both files.
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -54,6 +57,13 @@ class Settings(BaseSettings):
     admin_email: str | None = None
     admin_password: str | None = None
 
+    # ── AI voice agent gateway ─────────────────────────────────────
+    # Shared with the agent worker's CONFIRMATION_SECRET. Used to verify the
+    # HMAC reference minted only after the caller explicitly confirms.
+    confirmation_secret: str = "dev-change-me"
+    # Lifetime of the X-Verification-Token minted by /api/agent/identity/verify.
+    agent_identity_ttl_seconds: int = 15 * 60
+
     @field_validator("jwt_secret_key")
     @classmethod
     def _validate_jwt_secret(cls, v: str, info) -> str:
@@ -71,6 +81,33 @@ class Settings(BaseSettings):
             if secret.lower() in placeholders or len(secret) < 32:
                 raise ValueError(
                     "JWT_SECRET_KEY must be a strong secret (>= 32 chars) in production."
+                )
+        return v
+
+    @field_validator("confirmation_secret")
+    @classmethod
+    def _validate_confirmation_secret(cls, v: str, info) -> str:
+        """Fail closed on the known development HMAC key in production.
+
+        The confirmation reference is the only thing standing between a spoken
+        "yes" and a mutation. A committed/known default key would let anyone
+        mint a valid reference, so production must never boot with it.
+        """
+        env = ((info.data or {}).get("environment") or "").strip().lower()
+        secret = (v or "").strip()
+        placeholders = {
+            "",
+            "dev-change-me",
+            "change-me",
+            "changeme",
+            "secret",
+            "dev-secret",
+            "test",
+        }
+        if env in {"production", "prod"}:
+            if secret.lower() in placeholders or len(secret) < 32:
+                raise ValueError(
+                    "CONFIRMATION_SECRET must be a strong secret (>= 32 chars) in production."
                 )
         return v
 

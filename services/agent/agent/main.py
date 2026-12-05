@@ -30,11 +30,16 @@ from livekit.agents import (  # noqa: E402
 from . import metrics
 from .agent import DentalAgent
 from .config import get_settings
-from .providers import build_llm, build_stt, build_tts
+from .providers import build_llm, build_stt, build_tts, preload_plugins
 
 logger = logging.getLogger("agent")
 settings = get_settings()
 logging.basicConfig(level=settings.log_level.upper())
+
+# LiveKit plugin registration is main-thread-only, and the job entrypoint runs
+# on a worker thread on Windows. Import the configured provider plugins here,
+# while this module is loading on the main thread, before any RTC job starts.
+preload_plugins(settings)
 
 server = AgentServer()
 
@@ -65,7 +70,9 @@ async def entrypoint(ctx: JobContext) -> None:
         if not getattr(ev, "is_final", False) or not transcript:
             return
         event = agent.handle_transcript(transcript)
-        logger.info("caller: %s | gate=%s", transcript, event)
+        # Never put raw transcript text in logs (PII, and it duplicates the
+        # turn store). Log only the code-owned gate outcome.
+        logger.info("caller transcript received | gate=%s", event)
 
     ctx.add_shutdown_callback(agent.finalize)
 

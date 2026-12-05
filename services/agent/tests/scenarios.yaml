@@ -5,8 +5,8 @@
 scenarios:
   - id: hours_grounded
     persona: "Caller asks when the clinic closes on Saturday."
-    steps: ["search_knowledge", "answer"]
-    expect: "Answer contains 2:00 PM from the KB; no invented hours."
+    steps: ["get_business_info", "answer"]
+    expect: "Answer contains 2:00 PM from the live get_business_info tool; the KB is not used for live hours and no hours are invented."
 
   - id: unknown_answer_refused
     persona: "Caller asks whether the clinic treats sleep apnea."

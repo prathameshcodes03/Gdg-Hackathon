@@ -44,7 +44,8 @@ def test_migration_from_empty_database(tmp_path, monkeypatch):
     insp = inspect(eng)
     tables = set(insp.get_table_names())
     assert {"clinics", "dentists", "dentist_schedules", "services", "patients",
-            "appointments", "idempotency_records", "audit_logs", "users", "alembic_version"} <= tables
+            "appointments", "idempotency_records", "audit_logs", "users",
+            "handoff_tickets", "confirmation_grants", "alembic_version"} <= tables
     user_indexes = {idx["name"] for idx in insp.get_indexes("users")}
     assert "ux_users_email_lower" in user_indexes
     with eng.connect() as c:

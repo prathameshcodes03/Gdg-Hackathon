@@ -1,5 +1,15 @@
-.PHONY: mock agent test ingest token preflight
+.PHONY: backend backend-migrate backend-seed mock agent test ingest token preflight
 
+backend:
+	cd Backend && python -m uvicorn app.main:app --port 8000 --reload
+
+backend-migrate:
+	cd Backend && python -m alembic upgrade head
+
+backend-seed:
+	cd Backend && python seed.py
+
+# Optional contract mock (no database): agent needs API_BASE_URL=:8001, API_PREFIX=
 mock:
 	python -m uvicorn services.mock_api.app:app --port 8001 --reload
 
@@ -12,8 +22,9 @@ test:
 ingest:
 	cd services/agent && python scripts/ingest_kb.py
 
+# The script uses a unique demo-<random> room by default; add --room NAME to reuse one.
 token:
-	python services/agent/scripts/mint_token.py --room demo --identity caller
+	python services/agent/scripts/mint_token.py --identity caller
 
 preflight:
 	cd services/agent && python scripts/preflight.py

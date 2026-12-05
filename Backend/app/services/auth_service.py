@@ -33,6 +33,7 @@ from app.models.audit_log import AuditLog
 from app.models.dentist import Dentist
 from app.models.patient import Patient
 from app.models.user import User
+from app.services.patient_service import normalized_name_key, normalized_phone_key
 from app.utils.datetime_utils import now_utc
 
 AUDIT_ACTION_DENTIST_REGISTERED = "DENTIST_REGISTERED_BY_ADMIN"
@@ -83,6 +84,10 @@ def register_patient(
             full_name=name.strip(),
             contact_number=contact,
             email=email,
+            # Populate the indexed identity keys so this record can be matched by
+            # the agent gateway (and fails closed on its NULL DOB until onboarded).
+            phone_normalized=normalized_phone_key(contact),
+            name_normalized=normalized_name_key(name),
             # Legacy field unused by JWT patients; populated with a random value so
             # the NOT NULL column is satisfied. Raw token never stored.
             access_token_hash=hash_token(generate_access_token()),

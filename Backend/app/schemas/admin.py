@@ -1,4 +1,6 @@
 """Admin management schemas."""
+from datetime import date
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.security import EMAIL_RE
@@ -51,3 +53,14 @@ class DentistRegisterResponse(BaseModel):
     doctor_id: int
     user_id: int
     role: str
+
+
+class PatientDobEnrollRequest(BaseModel):
+    # Staff-only enrollment for a legacy record that has no DOB on file.
+    date_of_birth: date
+
+
+class PatientDobEnrollResponse(BaseModel):
+    patient_id: int
+    # The DOB itself is not echoed back; only the enrollment outcome is returned.
+    enrolled: bool

@@ -1,19 +1,31 @@
-# FastAPI backend (teammate-owned)
+# FastAPI backend
 
-Implement the contract in `docs/CONTRACT.md`. Until it lands, `services/mock_api`
-is the executable spec and the agent integrates against it via `API_BASE_URL`.
+The real backend now lives in [`Backend/`](../../Backend/README.md). It owns the
+business schema, authentication, deterministic availability, and appointment
+workflows.
 
-Requirements that matter for the demo:
+The AI voice agent reaches it only through the **agent gateway** in
+`Backend/app/api/agent.py`, mounted at `/api/agent`. The gateway adapts
+`docs/CONTRACT.md` onto the backend's real schemas and services:
 
-- Identity verification returns a short-lived signed token; every protected read and
-  mutation validates it.
-- Mutations validate `X-Confirmation-Ref` when `CONFIRMATION_SECRET` is configured,
-  and are idempotent by `idempotency_key`.
-- Slot conflicts return `409`; unknown or other-patient records return `404`.
-- Handoff tickets expose `ticket_id`, `reason`, `summary`, `status`, `created_at`
-  for the supervisor dashboard.
-- Read endpoints for `calls`, `turns`, `tool_events` so the dashboard does not need
-  direct Neon access.
-- Do not run on Render's free tier during the demo; it sleeps after idle.
+- verifies the signed identity token (name + DOB + phone match, indexed lookup) and
+  the HMAC confirmation reference bound to the exact patient/action/target before
+  any protected read or mutation;
+- reuses `book_appointment`, `reschedule_appointment`, `cancel_appointment`, and
+  `generate_availability`, so idempotency, audit, read-back verification, and the
+  PostgreSQL no-overlap constraint still hold;
+- exposes handoff tickets stored in `handoff_tickets`
+  (`Backend/migrations/versions/0004_agent_handoff_tickets.py`).
 
-Migrations: `db/migrations/0001_business.sql`. Seed data matches the mock.
+Run it with `make backend` (from the repo root) or:
+
+```bash
+cd Backend
+python -m alembic upgrade head
+python seed.py
+uvicorn app.main:app --reload --port 8000
+```
+
+`services/mock_api` is retained only as an offline contract fixture for the agent
+tests. `db/migrations/0001_business.sql` is a deprecated no-op; apply the backend's
+Alembic chain instead.

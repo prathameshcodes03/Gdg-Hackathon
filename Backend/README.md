@@ -6,7 +6,7 @@ Engineering philosophy: **Understand → Act → Verify → Recover → Improve.
 
 ## 1. Product scope
 - Answer clinic info; list services; list dentists/schedules; **deterministic availability**; **book / reschedule / cancel**; retrieve confirmation; **shared JWT authentication (PATIENT / DOCTOR / ADMIN) + legacy `X-Patient-Token` compatibility**; **ownership enforcement**; **audit trail**; **idempotency**; **no medical advice.**
-- Eventual AI voice layer will call these endpoints as a **controlled tool layer**; it must never manipulate the database directly.
+- The AI voice agent calls these endpoints as a **controlled tool layer** through the `/api/agent` gateway (`app/api/agent.py`); it never manipulates the database directly.
 
 ## 2. Technology stack
 Python 3.13+ (tested locally on Python 3.14.3 venv) · FastAPI · Uvicorn · **SQLAlchemy 2.0** · **Neon PostgreSQL** · **psycopg 3 (`postgresql+psycopg://`)** · **Alembic** · Pydantic v2 + pydantic-settings · PyJWT + Argon2 (`argon2-cffi`) · Pytest + FastAPI TestClient + httpx · Postman. **No SQLite.**
@@ -27,6 +27,8 @@ Backend/
   migrations/
     env.py           script.py.mako
     versions/        0001_initial_pg.py 0002_auth.py 0003_user_fk_restrict.py
+                     0004_agent_handoff_tickets.py 0005_patient_identity_dob.py
+                     0006_confirmation_grants.py
   tests/             conftest.py _helpers.py test_*.py
   postman/           AI_Dental_Clinic_Receptionist.postman_collection.json
                      AI_Dental_Clinic_Receptionist.postman_environment.json
@@ -49,7 +51,7 @@ Backend/
 - **dentists**: id, full_name, specialization, description, contact_information, active, created_at.
 - **dentist_schedules**: id, dentist_id FK, working_day (1–7), start_time, end_time, break_start, break_end, active; `UNIQUE(dentist_id, working_day)`.
 - **services**: id, name, description, duration_minutes, price numeric, required_specialization, active.
-- **patients**: id, full_name, contact_number, email, access_token_hash (sha256; raw token issued once on legacy `POST /api/patients`), created_at, updated_at.
+- **patients**: id, full_name, contact_number, email, access_token_hash (sha256; raw token issued once on legacy `POST /api/patients`), created_at, updated_at, and (migration `0005`, all nullable) `date_of_birth`, `phone_normalized`, `name_normalized` with the composite `ix_patients_identity_lookup` index.
 - **users**: id, email (`ux_users_email_lower` case-insensitive unique index), password_hash (Argon2), role (`ADMIN`, `DOCTOR`, `PATIENT`), is_active, patient_id FK (`ON DELETE RESTRICT`, unique), dentist_id FK (`ON DELETE RESTRICT`, unique), `ck_users_role_profile_match`, created_at, updated_at, last_login_at.
 - **appointments**: id, patient_id FK, dentist_id FK, service_id FK, appointment_date, start_time, end_time, `start_dt_utc`, `end_dt_utc` (`timestamptz`), status CHECK, `booking_reference` UNIQUE, cancellation_timestamp, created_at, updated_at.
 - **idempotency_records**: request_key UNIQUE, endpoint, request_hash, appointment_id, response_body, created_at.
@@ -72,12 +74,12 @@ No overlapping `CONFIRMED` appointments for the same dentist (half-open `[)` ran
 `alembic.ini` + `migrations/`. Reads `DIRECT_DATABASE_URL` if set, otherwise `DATABASE_URL`.
 ```bash
 cd Backend
-python -m alembic upgrade head        # apply migrations (0001_initial_pg -> 0002_auth -> 0003_user_fk_restrict)
+python -m alembic upgrade head        # apply migrations (0001_initial_pg -> ... -> 0006_confirmation_grants)
 python -m alembic current             # inspect current revision
 python -m alembic downgrade base      # revert all migrations
 ```
 
-## 6. API endpoints (18 total, prefix `/api`)
+## 6. API endpoints (19 total, prefix `/api`)
 Public discovery & booking:
 - `GET /api/health`
 - `GET /api/clinic`
@@ -87,7 +89,7 @@ Public discovery & booking:
 - `GET /api/services`
 - `GET /api/services/{service_id}`
 - `GET /api/availability?service_id=&date=&dentist_id=`
-- `POST /api/patients` (legacy patient creation; issues one-time `X-Patient-Token`)
+- `POST /api/patients` (legacy patient creation; optional `date_of_birth`; issues one-time `X-Patient-Token`)
 - `GET /api/patients/{patient_id}` (Bearer JWT or `X-Patient-Token`)
 - `POST /api/appointments` (Bearer JWT or `X-Patient-Token`)
 - `GET /api/appointments/{appointment_id}` (Bearer JWT or `X-Patient-Token`)
@@ -99,8 +101,39 @@ Authentication & Admin:
 - `POST /api/auth/login` (shared login for `PATIENT` / `DOCTOR` / `ADMIN`)
 - `GET /api/auth/me` (Bearer JWT required)
 - `POST /api/admin/doctors` (Bearer JWT with `ADMIN` role required)
+- `PATCH /api/admin/patients/{patient_id}/date-of-birth` (Bearer JWT with `ADMIN`
+  role required; fill-only enrollment for a legacy NULL-DOB record)
 
 Interactive docs: `/docs` and `/openapi.json`.
+
+### Agent gateway (AI voice agent)
+
+Mounted at `/api/agent` and documented in `../docs/CONTRACT.md`. It verifies the
+agent's signed identity token and HMAC confirmation reference before calling the
+same services as the public API:
+
+- `GET /api/agent/health`
+- `GET /api/agent/business`
+- `GET /api/agent/services`
+- `GET /api/agent/availability`
+- `POST /api/agent/identity/verify`
+- `GET /api/agent/appointments`
+- `GET /api/agent/appointments/{id}`
+- `POST /api/agent/appointments`
+- `POST /api/agent/appointments/{id}/reschedule`
+- `POST /api/agent/appointments/{id}/cancel`
+- `POST /api/agent/handoffs`
+
+Identity verifies **full name + date of birth + phone** against the indexed
+normalized keys and exact DOB (`patients.date_of_birth`, migration `0005`). Records
+with a NULL DOB fail closed with `handoff_required=true`. An anonymous
+`POST /api/patients` may set a DOB only when it creates a new record: re-posting an
+existing name + phone returns that record unchanged and never assigns or
+overwrites its DOB. Legacy NULL-DOB records are enrolled by authenticated staff
+through `PATCH /api/admin/patients/{patient_id}/date-of-birth` (fill-only; a
+differing existing DOB is `409`). Confirmation references bind the verified patient
+id and the exact action target. Handoff tickets use the additive
+`handoff_tickets` table from migration `0004`.
 
 ## 7. Authentication & Authorization
 
@@ -116,6 +149,7 @@ Interactive docs: `/docs` and `/openapi.json`.
 | Book appointment (`POST /api/appointments`) | Own `patient_id` only | No (403) | Any `patient_id` |
 | View / reschedule / cancel appointment | Own only | No (403) | Yes |
 | Register dentist (`POST /api/admin/doctors`) | No (403) | No (403) | Yes |
+| Enroll legacy patient DOB (`PATCH /api/admin/patients/{id}/date-of-birth`) | No (403) | No (403) | Yes |
 
 - Note on `POST /api/appointments`: callers provide `patient_id` in the JSON body; when authenticated as `PATIENT` via JWT, the server verifies `patient_id == current_user.patient_id` (returning `403` otherwise). Legacy `X-Patient-Token` remains supported when no `Authorization: Bearer` header is sent.
 - `login` returns generic `401 "Invalid email or password."` for unknown emails, wrong passwords, and disabled accounts, using dummy Argon2 verification on unknown emails to reduce timing differences.
@@ -139,13 +173,20 @@ Copy `.env.example` → `.env` (git-ignored):
 - `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (for `bootstrap-admin` CLI)
 - `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE`
+- `CONFIRMATION_SECRET` (must match the agent worker's value; a strong secret is
+  required when `ENVIRONMENT=production` — the known `dev-change-me` default is
+  rejected), `AGENT_IDENTITY_TTL_SECONDS`
+
+The backend loads `.env` then the repo-root `../.env` (the last file wins), so a
+single root `.env` can serve both the backend and the agent worker. Environment
+variables always take priority over dotenv files.
 
 ## 9. Installation & running
 ```bash
 cd Backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env                 # configure DATABASE_URL and JWT_SECRET_KEY
+cp .env.example .env                 # configure DATABASE_URL, JWT_SECRET_KEY, CONFIRMATION_SECRET
 python -m alembic upgrade head       # apply migrations
 python seed.py                       # optional demo data
 python -m app.cli bootstrap-admin    # create first ADMIN user
@@ -176,3 +217,11 @@ Import `Backend/postman/AI_Dental_Clinic_Receptionist.postman_collection.json` a
 - No endpoints yet for `COMPLETED` / `NO_SHOW` transitions, doctor schedule editing, or listing a patient's appointments.
 - Audit logs do not enforce cryptographic immutability.
 - Live Neon execution and Postman runner execution must be verified against your target Neon branch/environment.
+- Agent gateway: identity verifies name + DOB + phone. A NULL DOB (pre-`0005`
+  records) fails closed and requires staff enrollment/handoff; there is no
+  name+phone-only fallback, and the anonymous `POST /api/patients` endpoint never
+  assigns a DOB to an existing record. All three mutations persist the client key and the signed confirmation
+  grant (`jti`) in the same transaction as the write. An exact same-grant same-key
+  retry replays; a changed key or stale replay is `409`; a fresh confirmation can
+  perform a new operation. Cancelling an already-cancelled appointment with a fresh
+  confirmation returns its final state without another audit row.

@@ -77,6 +77,7 @@ def _seed() -> dict[str, Any]:
         "hours": hours,
         "appointments": {},
         "idempotency": {},
+        "grants": {},
         "tickets": {},
     }
 
@@ -127,15 +128,88 @@ def _require_identity(token: str | None) -> dict[str, Any]:
     return patient
 
 
-def _require_confirmation(ref: str | None, call_id: str | None, action: str) -> None:
+def _canon(value: Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def _target_key(value: Any) -> dict[str, str] | None:
+    if not isinstance(value, dict):
+        return None
+    return {str(key): _canon(item) for key, item in value.items()}
+
+
+def _require_confirmation(
+    ref: str | None,
+    call_id: str | None,
+    action: str,
+    patient_id: str,
+    target: dict[str, str],
+) -> str:
+    """Verify the reference and return its single-use grant id (``jti``)."""
     if not ref or not call_id:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "caller confirmation required before this action",
         )
-    payload = _verify(CONFIRMATION_SECRET, ref)
-    if payload.get("call_id") != call_id or payload.get("action") != action:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "confirmation does not match this action")
+    try:
+        payload = _verify(CONFIRMATION_SECRET, ref)
+    except HTTPException as exc:
+        # The contract treats a missing, malformed, expired, or bad-signature
+        # confirmation as 403, not 401 (which is reserved for identity).
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "confirmation invalid or expired"
+        ) from exc
+    grant_id = _canon(payload.get("jti"))
+    if (
+        payload.get("call_id") != call_id
+        or payload.get("action") != action
+        or _canon(payload.get("patient_id")) != _canon(patient_id)
+        or _target_key(payload.get("target")) != _target_key(target)
+        or not grant_id
+    ):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "confirmation does not match this patient/action/target",
+        )
+    return grant_id
+
+
+def _grant_hash(action: str, target: dict[str, str], key: str) -> str:
+    return json.dumps(
+        {"action": action, "target": target, "idempotency_key": key},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def _idem_hash(action: str, target: dict[str, str]) -> str:
+    return json.dumps(
+        {"action": action, "target": target},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def _check_grant(grant_id: str, action: str, target: dict[str, str], key: str):
+    """Return the stored response for an exact grant retry, else None."""
+    existing = STORE["grants"].get(grant_id)
+    if existing is None:
+        return None
+    if existing["hash"] != _grant_hash(action, target, key):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "caller confirmation was already used for a different request",
+        )
+    return existing["response"]
+
+
+def _remember_grant(
+    grant_id: str, action: str, target: dict[str, str], key: str, response: dict
+) -> None:
+    STORE["grants"][grant_id] = {
+        "hash": _grant_hash(action, target, key),
+        "response": dict(response),
+    }
 
 
 # ── Helpers ────────────────────────────────────────────────────────
@@ -325,7 +399,14 @@ async def book(
     x_call_id: str | None = Header(default=None),
 ):
     patient = _require_identity(x_verification_token)
-    _require_confirmation(x_confirmation_ref, x_call_id, "book")
+    target = {"service_id": body.service_id, "slot_id": body.slot_id}
+    grant_id = _require_confirmation(
+        x_confirmation_ref,
+        x_call_id,
+        "book",
+        patient["id"],
+        target,
+    )
     if body.service_id not in STORE["services"]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown service")
     try:
@@ -336,11 +417,24 @@ async def book(
         starts_at = starts_at.replace(tzinfo=IST)
 
     with _lock:
+        replay = _check_grant(grant_id, "book", target, body.idempotency_key)
+        if replay is not None:
+            return {**replay, "replayed": True}
+
         existing = STORE["idempotency"].get(body.idempotency_key)
-        if existing and existing in STORE["appointments"]:
-            appt = STORE["appointments"][existing]
-            if appt["patient_id"] == patient["id"]:
-                return {**_public_appointment(appt), "replayed": True}
+        if existing is not None:
+            if existing["hash"] != _idem_hash("book", target):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    "idempotency_key reused with a different request",
+                )
+            appt = STORE["appointments"].get(existing["appointment_id"])
+            if appt is not None and appt["patient_id"] == patient["id"]:
+                response = _public_appointment(appt)
+                _remember_grant(
+                    grant_id, "book", target, body.idempotency_key, response
+                )
+                return {**response, "replayed": True}
 
         if _fault.get() == "slot_taken":
             # Simulate another caller winning the race between quote and commit.
@@ -372,8 +466,13 @@ async def book(
             "idempotency_key": body.idempotency_key,
         }
         STORE["appointments"][appt["id"]] = appt
-        STORE["idempotency"][body.idempotency_key] = appt["id"]
-        return _public_appointment(appt)
+        STORE["idempotency"][body.idempotency_key] = {
+            "appointment_id": appt["id"],
+            "hash": _idem_hash("book", target),
+        }
+        response = _public_appointment(appt)
+        _remember_grant(grant_id, "book", target, body.idempotency_key, response)
+        return response
 
 
 @app.post("/appointments/{appointment_id}/reschedule")
@@ -385,7 +484,14 @@ async def reschedule(
     x_call_id: str | None = Header(default=None),
 ):
     patient = _require_identity(x_verification_token)
-    _require_confirmation(x_confirmation_ref, x_call_id, "reschedule")
+    target = {"appointment_id": appointment_id, "new_slot_id": body.new_slot_id}
+    grant_id = _require_confirmation(
+        x_confirmation_ref,
+        x_call_id,
+        "reschedule",
+        patient["id"],
+        target,
+    )
     appt = STORE["appointments"].get(appointment_id)
     if appt is None or appt["patient_id"] != patient["id"]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "appointment not found")
@@ -397,15 +503,35 @@ async def reschedule(
         new_start = new_start.replace(tzinfo=IST)
 
     with _lock:
+        replay = _check_grant(grant_id, "reschedule", target, body.idempotency_key)
+        if replay is not None:
+            return {**replay, "replayed": True}
+
         existing = STORE["idempotency"].get(body.idempotency_key)
-        if existing == appointment_id:
-            return {**_public_appointment(appt), "replayed": True}
+        if existing is not None:
+            if existing["hash"] != _idem_hash("reschedule", target):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    "idempotency_key reused with a different request",
+                )
+            if existing["appointment_id"] == appointment_id:
+                response = _public_appointment(appt)
+                _remember_grant(
+                    grant_id, "reschedule", target, body.idempotency_key, response
+                )
+                return {**response, "replayed": True}
+
         if _slot_exists(appt["service_id"], new_start) and appt["starts_at"] != new_start:
             raise HTTPException(status.HTTP_409_CONFLICT, "That slot was just taken. Offer another slot.")
         appt["starts_at"] = new_start
         appt["status"] = "booked"
-        STORE["idempotency"][body.idempotency_key] = appointment_id
-        return _public_appointment(appt)
+        STORE["idempotency"][body.idempotency_key] = {
+            "appointment_id": appointment_id,
+            "hash": _idem_hash("reschedule", target),
+        }
+        response = _public_appointment(appt)
+        _remember_grant(grant_id, "reschedule", target, body.idempotency_key, response)
+        return response
 
 
 @app.post("/appointments/{appointment_id}/cancel")
@@ -417,17 +543,44 @@ async def cancel(
     x_call_id: str | None = Header(default=None),
 ):
     patient = _require_identity(x_verification_token)
-    _require_confirmation(x_confirmation_ref, x_call_id, "cancel")
+    target = {"appointment_id": appointment_id}
+    grant_id = _require_confirmation(
+        x_confirmation_ref,
+        x_call_id,
+        "cancel",
+        patient["id"],
+        target,
+    )
     appt = STORE["appointments"].get(appointment_id)
     if appt is None or appt["patient_id"] != patient["id"]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "appointment not found")
     with _lock:
+        replay = _check_grant(grant_id, "cancel", target, body.idempotency_key)
+        if replay is not None:
+            return {**replay, "replayed": True}
+
         existing = STORE["idempotency"].get(body.idempotency_key)
-        if existing == appointment_id:
-            return {**_public_appointment(appt), "replayed": True}
+        if existing is not None:
+            if existing["hash"] != _idem_hash("cancel", target):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    "idempotency_key reused with a different request",
+                )
+            if existing["appointment_id"] == appointment_id:
+                response = _public_appointment(appt)
+                _remember_grant(
+                    grant_id, "cancel", target, body.idempotency_key, response
+                )
+                return {**response, "replayed": True}
+
         appt["status"] = "cancelled"
-        STORE["idempotency"][body.idempotency_key] = appointment_id
-        return _public_appointment(appt)
+        STORE["idempotency"][body.idempotency_key] = {
+            "appointment_id": appointment_id,
+            "hash": _idem_hash("cancel", target),
+        }
+        response = _public_appointment(appt)
+        _remember_grant(grant_id, "cancel", target, body.idempotency_key, response)
+        return response
 
 
 @app.get("/appointments")

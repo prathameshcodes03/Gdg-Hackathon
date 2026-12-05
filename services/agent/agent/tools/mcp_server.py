@@ -16,12 +16,20 @@ import httpx
 from mcp.server.mcpserver import MCPServer
 
 from agent import metrics
-from agent.confirmation import verify_confirmation_ref
+from agent.confirmation import (
+    confirmation_patient_id,
+    target_for,
+    verify_confirmation_ref,
+)
 
-API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+# Real FastAPI mounts the agent gateway under /api/agent; the mock serves the
+# same contract at the root, so API_PREFIX is configurable (empty for the mock).
+API_PREFIX = os.getenv("API_PREFIX", "/api/agent").rstrip("/")
 API_TIMEOUT = float(os.getenv("API_TIMEOUT_SECONDS", "8"))
 CONFIRMATION_SECRET = os.getenv("CONFIRMATION_SECRET", "dev-change-me")
 KB_MATCH_THRESHOLD = float(os.getenv("KB_MATCH_THRESHOLD", "0.55"))
+TELEMETRY_CALL_ID = os.getenv("MCP_TELEMETRY_CALL_ID", "")
 
 mcp = MCPServer("bright-smile-tools")
 
@@ -41,7 +49,7 @@ async def _call(
         async with httpx.AsyncClient(timeout=API_TIMEOUT) as client:
             response = await client.request(
                 method,
-                f"{API_BASE_URL}{path}",
+                f"{API_BASE_URL}{API_PREFIX}{path}",
                 json=json_body,
                 headers=headers or {},
                 params=params,
@@ -57,7 +65,14 @@ async def _call(
         payload = {"raw": response.text}
 
     if response.status_code >= 400:
-        detail = payload.get("detail") if isinstance(payload, dict) else None
+        detail = None
+        if isinstance(payload, dict):
+            # Real backend envelope: {"error": {"code", "message", "details"}}
+            error = payload.get("error")
+            if isinstance(error, dict):
+                detail = error.get("message") or error
+            else:
+                detail = payload.get("detail")
         return {"ok": False, "status": response.status_code, "error": detail or payload}
     return {"ok": True, "status": response.status_code, "data": payload}
 
@@ -69,6 +84,9 @@ async def _record(
     result: dict[str, Any],
     started: float,
 ) -> None:
+    # The voice agent starts a separate subprocess for each call. Attribute tool
+    # events to that call even when the model omits its optional call_id argument.
+    call_id = TELEMETRY_CALL_ID or call_id
     if not call_id:
         return
     if result.get("ok"):
@@ -87,11 +105,23 @@ async def _record(
     )
 
 
-def _confirmation_error(confirmation_ref: str, call_id: str, action: str) -> dict[str, Any] | None:
-    valid = verify_confirmation_ref(
+def _confirmation_error(
+    confirmation_ref: str,
+    call_id: str,
+    action: str,
+    target: dict[str, str],
+) -> dict[str, Any] | None:
+    # Require a signed patient binding, then verify the exact action + target.
+    # The backend gateway re-checks the patient id against the identity token.
+    patient_id = confirmation_patient_id(
+        ref=confirmation_ref, secret=CONFIRMATION_SECRET
+    )
+    valid = bool(patient_id) and verify_confirmation_ref(
         ref=confirmation_ref,
         call_id=call_id,
         action=action,
+        patient_id=patient_id,
+        target=target,
         secret=CONFIRMATION_SECRET,
     )
     if valid:
@@ -100,8 +130,9 @@ def _confirmation_error(confirmation_ref: str, call_id: str, action: str) -> dic
         "ok": False,
         "status": 403,
         "error": (
-            "caller confirmation missing, expired, or not bound to this action. "
-            "Do not claim success. Re-arm with prepare_action and ask again."
+            "caller confirmation missing, expired, or not bound to this exact "
+            "patient/action/target. Do not claim success. Re-arm with "
+            "prepare_action and ask again."
         ),
     }
 
@@ -118,7 +149,7 @@ def _auth_headers(verification_token: str, call_id: str, confirmation_ref: str =
 
 async def _get_pool() -> asyncpg.Pool | None:
     global _pool
-    dsn = os.getenv("DATABASE_URL", "")
+    dsn = os.getenv("DATABASE_URL", "").replace("postgresql+psycopg://", "postgresql://", 1)
     if not dsn:
         return None
     if _pool is None:
@@ -173,7 +204,7 @@ async def get_availability(
     """List open appointment slots for a service.
 
     Args:
-        service_id: One of svc_checkup, svc_cleaning, svc_root_canal, svc_whitening.
+        service_id: Id returned by get_services (pass it back unchanged).
         date_from: First day to search, YYYY-MM-DD. Empty means today.
         date_to: Last day to search, YYYY-MM-DD. Empty means one week out.
     """
@@ -188,28 +219,30 @@ async def get_availability(
 @mcp.tool()
 async def verify_identity(
     name: str,
-    dob: str,
     phone: str,
+    dob: str,
     call_id: str = "",
 ) -> dict[str, Any]:
     """Verify a caller against clinic records before any protected access.
 
+    The safety contract requires full name + date of birth + phone. A record
+    without a DOB on file (created before onboarding) is never guessed: the
+    backend returns ``verified=false`` with ``handoff_required=true``.
+
     Args:
         name: Caller's full name.
-        dob: Date of birth as YYYY-MM-DD.
         phone: Phone number on file; any formatting is fine.
+        dob: Date of birth as YYYY-MM-DD.
         call_id: Current call id.
     """
     started = time.perf_counter()
-    result = await _call(
-        "POST",
-        "/identity/verify",
-        json_body={"name": name, "dob": dob, "phone": phone},
-    )
+    body = {"name": name, "phone": phone, "dob": dob}
+    result = await _call("POST", "/identity/verify", json_body=body)
+    # Audit only masked values; never persist or log the raw DOB.
     masked = {
         "name": name,
-        "dob": "****-**-**",
         "phone": f"******{phone[-4:]}",
+        "dob": "****-**-**",
     }
     await _record(call_id, "verify_identity", masked, result, started)
     return result
@@ -279,7 +312,12 @@ async def book_appointment(
         idempotency_key: Unique key for this booking attempt; reuse it on retry.
         confirmation_ref: Reference from get_confirmation_ref after the caller said yes.
     """
-    deny = _confirmation_error(confirmation_ref, call_id, "book")
+    deny = _confirmation_error(
+        confirmation_ref,
+        call_id,
+        "book",
+        target_for("book", service_id=service_id, slot_id=slot_id),
+    )
     if deny:
         return deny
     started = time.perf_counter()
@@ -324,7 +362,16 @@ async def reschedule_appointment(
         idempotency_key: Unique key for this attempt; reuse it on retry.
         confirmation_ref: Reference from get_confirmation_ref after the caller said yes.
     """
-    deny = _confirmation_error(confirmation_ref, call_id, "reschedule")
+    deny = _confirmation_error(
+        confirmation_ref,
+        call_id,
+        "reschedule",
+        target_for(
+            "reschedule",
+            appointment_id=appointment_id,
+            new_slot_id=new_slot_id,
+        ),
+    )
     if deny:
         return deny
     started = time.perf_counter()
@@ -363,7 +410,12 @@ async def cancel_appointment(
         idempotency_key: Unique key for this attempt; reuse it on retry.
         confirmation_ref: Reference from get_confirmation_ref after the caller said yes.
     """
-    deny = _confirmation_error(confirmation_ref, call_id, "cancel")
+    deny = _confirmation_error(
+        confirmation_ref,
+        call_id,
+        "cancel",
+        target_for("cancel", appointment_id=appointment_id),
+    )
     if deny:
         return deny
     started = time.perf_counter()
