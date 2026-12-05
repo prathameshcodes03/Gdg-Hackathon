@@ -1,15 +1,15 @@
 """Regression: ownership checks + JWT/legacy coexistence for existing APIs."""
-from tests._helpers import future_date, make_admin, make_patient_with_user, svc_id
+from tests._helpers import future_date, make_admin, make_patient_with_user, svc_id, register_verified
 
 
 def test_patient_cannot_access_another_patient_profile(client, db):
-    ra = client.post("/api/auth/register", json={
+    ra = register_verified(client, {
         "name": "Victim", "email": "v@example.invalid",
         "phone": "+919876543270", "password": "StrongPassword123",
     })
     assert ra.status_code == 201, ra.text
     pid_a = ra.json()["user"]["patient_id"]
-    rb = client.post("/api/auth/register", json={
+    rb = register_verified(client, {
         "name": "Attacker", "email": "a@example.invalid",
         "phone": "+919876543271", "password": "StrongPassword123",
     })
@@ -43,13 +43,13 @@ def test_patient_derives_patient_id_from_jwt(client, db):
 
 
 def test_patient_cannot_book_for_another_patient(client, db):
-    ra = client.post("/api/auth/register", json={
+    ra = register_verified(client, {
         "name": "Patient A", "email": "aa@example.invalid",
         "phone": "+919876543260", "password": "StrongPassword123",
     })
     assert ra.status_code == 201, ra.text
     pid_a = ra.json()["user"]["patient_id"]
-    rb = client.post("/api/auth/register", json={
+    rb = register_verified(client, {
         "name": "Patient B", "email": "bb@example.invalid",
         "phone": "+919876543261", "password": "StrongPassword123",
     })
@@ -95,7 +95,7 @@ def test_admin_can_book_for_any_patient(client, db):
 
 
 def test_patient_cannot_access_another_appointment(client, db):
-    ra = client.post("/api/auth/register", json={
+    ra = register_verified(client, {
         "name": "Patient A", "email": "apa@example.invalid",
         "phone": "+919876543262", "password": "StrongPassword123",
     })
@@ -104,7 +104,7 @@ def test_patient_cannot_access_another_appointment(client, db):
     ta = client.post("/api/auth/login", json={"email": "apa@example.invalid", "password": "StrongPassword123"})
     assert ta.status_code == 200, ta.text
     token_a = ta.json()["access_token"]
-    rb = client.post("/api/auth/register", json={
+    rb = register_verified(client, {
         "name": "Patient B", "email": "apb@example.invalid",
         "phone": "+919876543263", "password": "StrongPassword123",
     })

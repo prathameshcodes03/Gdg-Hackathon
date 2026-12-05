@@ -6,7 +6,10 @@ patient + linked user are created and committed atomically. If any operation
 fails, the whole transaction is rolled back — no partial state persists.
 """
 import json
-from datetime import date
+import hashlib
+import hmac
+import secrets
+from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -34,10 +37,69 @@ from app.models.audit_log import AuditLog
 from app.models.dentist import Dentist
 from app.models.patient import Patient
 from app.models.user import User
+from app.models.email_verification import EmailVerification
+from app.core.config import get_settings
+from app.services.email_service import send_verification_email
 from app.services.patient_service import normalized_name_key, normalized_phone_key
 from app.utils.datetime_utils import now_utc
 
 AUDIT_ACTION_DENTIST_REGISTERED = "DENTIST_REGISTERED_BY_ADMIN"
+OTP_MAX_ATTEMPTS = 5
+
+
+def _verification_hash(value: str) -> str:
+    key = get_settings().jwt_secret_key.encode("utf-8")
+    return hmac.new(key, value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def request_registration_otp(db: Session, email: str) -> None:
+    email = _normalize_email(email)
+    now = now_utc()
+    if _email_taken(db, email):
+        raise ConflictError("Email already registered.")
+    record = db.get(EmailVerification, email)
+    if record and record.resend_after > now:
+        from app.core.exceptions import RateLimitedError
+        raise RateLimitedError("Please wait before requesting another code.", details={"retry_after_seconds": max(1, int((record.resend_after-now).total_seconds()))})
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    try:
+        if record is None:
+            record = EmailVerification(email=email, otp_hash=_verification_hash(code), expires_at=now+timedelta(minutes=5), resend_after=now+timedelta(seconds=60), attempts=0)
+            db.add(record)
+        else:
+            record.otp_hash = _verification_hash(code)
+            record.expires_at = now + timedelta(minutes=5)
+            record.resend_after = now + timedelta(seconds=60)
+            record.attempts = 0
+            record.verified_token_hash = None
+            record.verified_expires_at = None
+        db.flush()
+        # Deliver before commit so failed delivery cannot strand a usable code.
+        send_verification_email(email, code)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+
+def verify_registration_otp(db: Session, email: str, code: str) -> str:
+    email = _normalize_email(email)
+    record = db.get(EmailVerification, email)
+    now = now_utc()
+    if not record or record.expires_at <= now:
+        raise ValidationError("Verification code expired. Request a new code.")
+    if record.attempts >= OTP_MAX_ATTEMPTS:
+        raise ValidationError("Maximum attempts reached. Request a new code.")
+    if not hmac.compare_digest(record.otp_hash, _verification_hash(code)):
+        record.attempts += 1
+        db.commit()
+        raise ValidationError("Incorrect verification code.")
+    token = secrets.token_urlsafe(32)
+    record.otp_hash = ""  # OTP cannot be reused after successful verification.
+    record.verified_token_hash = _verification_hash(token)
+    record.verified_expires_at = now + timedelta(minutes=15)
+    db.commit()
+    return token
 
 
 def _normalize_email(email: str) -> str:
@@ -64,6 +126,7 @@ def _dentist_unlinked_by_phone(db: Session, phone: str) -> Dentist | None:
 def register_patient(
     db: Session, *, name: str, email: str, phone: str, password: str,
     date_of_birth: date | None = None,
+    verification_token: str | None = None,
 ) -> User:
     """Create a patient profile + a linked PATIENT user in one transaction.
 
@@ -73,6 +136,12 @@ def register_patient(
     """
     validate_password_strength(password)
     email = _normalize_email(email)
+    verification = db.get(EmailVerification, email)
+    now = now_utc()
+    if verification_token and (not verification or not verification.verified_token_hash
+            or not verification.verified_expires_at or verification.verified_expires_at <= now
+            or not hmac.compare_digest(verification.verified_token_hash, _verification_hash(verification_token))):
+        raise ValidationError("Verify this email address before registering.")
     try:
         contact = normalize_contact_number(phone)
     except ValueError as exc:
@@ -113,6 +182,8 @@ def register_patient(
 
         # Commit durably: without this, get_db()'s session close rolls back
         # the flushed INSERT and the registration vanishes (HTTP 201 ghost).
+        if verification_token and verification:
+            db.delete(verification)
         db.commit()
         return user
     except AppError:

@@ -11,12 +11,7 @@ class Patient(Base):
     __table_args__ = (
         # Serves the agent gateway's indexed identity lookup:
         # phone_normalized = ? AND name_normalized = ? AND date_of_birth = ?
-        Index(
-            "ix_patients_identity_lookup",
-            "phone_normalized",
-            "name_normalized",
-            "date_of_birth",
-        ),
+        Index("ix_patients_identity_lookup", "phone_normalized", "name_normalized", "date_of_birth"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

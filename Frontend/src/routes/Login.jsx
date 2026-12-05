@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ArrowLeft, CalendarCheck, Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
-import { isAuthenticated, login } from "../auth";
+import { dashboardForRole, isAuthenticated, login, logout } from "../auth";
+import { useProfile } from "../auth/ProfileContext";
 import { DentoraLogo } from "../components/brand/DentoraLogo";
 import { Button } from "../components/ui/Button";
 import { Field } from "../components/ui/Field";
@@ -17,7 +18,7 @@ export default function Login() {
   const [formError, setFormError] = useState("");
   const { add } = useToast();
   const navigate = useNavigate();
-  const location = useLocation();
+  const { user, authLoading, authError, refreshAuth } = useProfile();
   const cardRef = useRef(null);
 
   useEffect(() => {
@@ -34,9 +35,11 @@ export default function Login() {
     return () => ctx.revert();
   }, []);
 
-  if (isAuthenticated()) {
-    return <Navigate to="/call" replace />;
+  if (isAuthenticated() && user) return <Navigate to={dashboardForRole(user.role)} replace />;
+  if (isAuthenticated() && authError) {
+    return <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-5 text-center"><p role="alert" className="m-0 text-sm text-danger">Your saved session couldn’t be verified. Check your connection or sign out to continue.</p><button type="button" onClick={() => refreshAuth().catch(() => null)} className="font-semibold text-primary underline">Try again</button><button type="button" onClick={() => { logout(); window.location.reload(); }} className="text-sm font-semibold text-muted underline">Sign out</button></div>;
   }
+  if (isAuthenticated() || authLoading) return <div className="flex min-h-screen items-center justify-center text-sm text-muted" role="status">Checking your Dentora account…</div>;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -51,20 +54,17 @@ export default function Login() {
     try {
       const res = await login({ email: form.email.trim(), password: form.password });
       const role = res?.user?.role;
+      if (!["PATIENT", "DOCTOR", "ADMIN"].includes(role)) {
+        logout();
+        throw new Error("Your account role could not be verified. Please contact the clinic administrator.");
+      }
       add({
         title: "Welcome back",
         message: "You are signed in to Dentora.",
         variant: "success",
         duration: 4000,
       });
-      const requestedFrom = location.state?.from;
-      if (requestedFrom) {
-        navigate(requestedFrom, { replace: true });
-      } else if (role === "ADMIN" || role === "DOCTOR") {
-        navigate("/staff/handoffs", { replace: true });
-      } else {
-        navigate("/call", { replace: true });
-      }
+      navigate(dashboardForRole(role), { replace: true });
     } catch (err) {
       const msg = err.message || "Invalid email or password.";
       setFormError(msg);

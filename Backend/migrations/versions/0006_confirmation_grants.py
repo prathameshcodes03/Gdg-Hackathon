@@ -48,7 +48,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(
-        "ix_confirmation_grants_appointment_id", table_name="confirmation_grants"
-    )
-    op.drop_table("confirmation_grants")
+    raise RuntimeError("Refusing to drop confirmation grants or their records during downgrade.")

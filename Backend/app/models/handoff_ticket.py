@@ -6,7 +6,7 @@ tickets and joins the same LiveKit room.
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import CheckConstraint, DateTime, Integer, String, Text
+from sqlalchemy import CheckConstraint, DateTime, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -29,9 +29,10 @@ class HandoffTicket(Base):
     call_id: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     reason: Mapped[str] = mapped_column(String(60), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default=STATUS_OPEN)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default=STATUS_OPEN, server_default=STATUS_OPEN)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(),
     )

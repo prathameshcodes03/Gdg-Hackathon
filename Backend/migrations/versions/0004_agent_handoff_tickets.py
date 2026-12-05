@@ -48,6 +48,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_handoff_tickets_status", table_name="handoff_tickets")
-    op.drop_index("ix_handoff_tickets_call_id", table_name="handoff_tickets")
-    op.drop_table("handoff_tickets")
+    raise RuntimeError("Refusing to drop persisted handoff tickets during downgrade.")

@@ -64,7 +64,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_patients_identity_lookup", table_name="patients")
-    op.drop_column("patients", "name_normalized")
-    op.drop_column("patients", "phone_normalized")
-    op.drop_column("patients", "date_of_birth")
+    raise RuntimeError("Refusing to drop patient identity data during downgrade.")

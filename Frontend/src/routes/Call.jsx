@@ -13,13 +13,15 @@ import {
 } from "lucide-react";
 import { ENDPOINTS, del, get, patch, post } from "../api";
 import { getCurrentUser, getTokenRole, logout } from "../auth";
-import { DEFAULT_CLINIC_NAME } from "../config";
+import { DEFAULT_CLINIC_NAME, VOICE_INTEGRATION_ENABLED } from "../config";
 import {
   classifySpeaker,
   mergeTranscriptionTurns,
   useLiveKitRoom,
 } from "../lib/livekit";
 import { DentoraLogo } from "../components/brand/DentoraLogo";
+import ProfileAvatar from "../components/brand/ProfileAvatar";
+import { useProfile } from "../auth/ProfileContext";
 import { VoiceOrb } from "../components/voice/VoiceOrb";
 import { Transcript } from "../components/voice/Transcript";
 import { CallControls, MicrophonePermission } from "../components/voice/CallControls";
@@ -78,6 +80,7 @@ export default function Call() {
   const navigate = useNavigate();
   const location = useLocation();
   const { add } = useToast();
+  const { profile, user: authenticatedUser } = useProfile();
   const pageRef = useRef(null);
 
   // Voice UI state (real LiveKit room; backend mints the token)
@@ -136,7 +139,7 @@ export default function Call() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
 
-  const role = user?.role || getTokenRole();
+  const role = user?.role || authenticatedUser?.role;
 
   useEffect(() => {
     if (location.hash === "#book") {
@@ -732,6 +735,10 @@ export default function Call() {
           </div>
 
           <div className="flex items-center gap-2">
+            <NavLink to="/profile" className="inline-flex items-center gap-2 rounded-xl px-1.5 py-1 text-xs font-semibold text-ink hover:bg-surface-soft" aria-label="My profile">
+              <ProfileAvatar profile={profile || user} />
+              <span className="hidden sm:inline">Profile</span>
+            </NavLink>
             {(role === "ADMIN" || role === "DOCTOR") && (
               <NavLink to="/staff/handoffs" className="btn btn-secondary btn-sm">
                 <ShieldCheck size={15} />

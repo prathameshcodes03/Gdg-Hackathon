@@ -4,6 +4,7 @@ import {
   BarChart3,
   ClipboardList,
   LogOut,
+  LayoutDashboard,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -15,6 +16,8 @@ import { getCurrentUser, logout } from "../auth";
 import { DentoraLogo } from "../components/brand/DentoraLogo";
 import { StatusChip } from "../components/ui/StatusChip";
 import { useToast } from "../components/ui/Toast";
+import ProfileAvatar from "../components/brand/ProfileAvatar";
+import { useProfile } from "../auth/ProfileContext";
 
 const STAFF_ROUTES = [
   { path: "/staff/handoffs", label: "Handoffs", icon: PhoneIncoming },
@@ -29,6 +32,7 @@ export default function StaffLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { add } = useToast();
+  const { profile } = useProfile();
 
   useEffect(() => {
     let active = true;
@@ -102,6 +106,18 @@ export default function StaffLayout() {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-3" aria-label="Staff navigation">
+          <NavLink
+            to="/admin/dashboard"
+            title={desktopCollapsed ? "Admin dashboard" : undefined}
+            className={({ isActive }) => [
+              "flex min-h-[42px] items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150",
+              desktopCollapsed && !mobileOpen ? "md:justify-center md:px-0" : "",
+              isActive ? "bg-primary-soft text-primary font-semibold" : "text-muted hover:bg-surface-soft hover:text-ink",
+            ].join(" ")}
+          >
+            <LayoutDashboard size={18} className="shrink-0" />
+            <span className={desktopCollapsed && !mobileOpen ? "md:hidden" : ""}>Admin dashboard</span>
+          </NavLink>
           {STAFF_ROUTES.map((r) => {
             const Icon = r.icon;
             return (
@@ -193,6 +209,10 @@ export default function StaffLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <NavLink to="/profile" className="inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-xs font-semibold text-ink hover:bg-surface-soft" aria-label="My profile">
+              <ProfileAvatar profile={profile || user} />
+              <span className="hidden md:inline">Profile</span>
+            </NavLink>
             {user && (
               <div className="hidden items-center gap-2 sm:flex">
                 <span className="text-xs font-medium text-muted">{user.email}</span>
