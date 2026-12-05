@@ -212,6 +212,9 @@ def start_backend(confirmation_secret: str) -> Backend:
         {
             "ENVIRONMENT": "test",
             "RATE_LIMIT_ENABLED": "false",
+            # Gateway auth is covered by Backend/tests_security; the live
+            # harness talks to its own loopback backend without the shared key.
+            "AGENT_GATEWAY_API_KEY": "",
             "CONFIRMATION_SECRET": confirmation_secret,
         }
     )
