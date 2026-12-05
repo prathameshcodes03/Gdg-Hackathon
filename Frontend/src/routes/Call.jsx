@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { ENDPOINTS, del, get, patch, post } from "../api";
 import { getCurrentUser, getTokenRole, logout } from "../auth";
-import { DEFAULT_CLINIC_NAME, VOICE_INTEGRATION_ENABLED } from "../config";
+import { DEFAULT_CLINIC_NAME } from "../config";
 import {
   classifySpeaker,
   mergeTranscriptionTurns,
