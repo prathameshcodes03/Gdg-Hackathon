@@ -34,8 +34,17 @@ def normalized_name_key(name: str) -> str:
 
 
 def normalized_phone_key(contact: str) -> str:
-    """Last 10 digits, matching the agent gateway's phone normalization."""
+    """Canonical national number used by the agent identity lookup.
+
+    Strips non-digits and a leading 0, then the Indian country code (91) when the
+    remaining value is longer than 10 digits. This makes +91 123456789 and a
+    caller saying the 9-digit local number 123456789 compare equal, while a
+    standard +91 9876543210 still normalizes to 9876543210.
+    """
     digits = "".join(ch for ch in contact if ch.isdigit())
+    digits = digits.lstrip("0") or "0"
+    if len(digits) > 10 and digits.startswith("91"):
+        digits = digits[2:]
     return digits[-10:] if len(digits) >= 10 else digits
 
 

@@ -68,7 +68,9 @@ The agent never imports backend code. The only boundary is the HTTP contract in
 
 1. **No unverified record access.** Every protected read and mutation needs a backend
    identity token. The token is minted only after **name + DOB + phone** match,
-   using the indexed normalized phone/name keys and an exact DOB. A record whose DOB
+   using the indexed normalized phone/name keys and an exact DOB. Phone
+   numbers compare on the canonical national number (a leading 0 and the
+   +91 country code are stripped), so +91 123456789 and 123456789 match. A record whose DOB
    is not on file (created before the additive `0005` migration) or an ambiguous
    match fails closed and is handed to a human; no DOB is ever fabricated.
    The anonymous public registration endpoint may set a DOB only on a **new**

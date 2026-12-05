@@ -62,6 +62,7 @@ from app.models.appointment import (
 from app.models.handoff_ticket import STATUS_OPEN, HandoffTicket
 from app.models.patient import Patient
 from app.models.service import Service
+from app.services.patient_service import normalized_phone_key
 from app.services.appointment_service import (
     book_appointment,
     cancel_appointment,
@@ -296,8 +297,7 @@ def _slot_parts(slot_id: str, tz) -> tuple[str, str]:
 
 
 def _phone_key(value: str) -> str:
-    digits = "".join(ch for ch in value if ch.isdigit())
-    return digits[-10:] if len(digits) >= 10 else digits
+    return normalized_phone_key(value)
 
 
 def _name_key(value: str) -> str:
