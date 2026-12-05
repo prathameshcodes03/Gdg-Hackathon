@@ -34,7 +34,11 @@ from dotenv import load_dotenv
 
 # LiveKit and the provider plugins read os.environ, while pydantic-settings only
 # reads the file. Export the same files before anything touches env vars.
-_ROOT = Path(__file__).resolve().parents[3]
+try:
+    _ROOT = Path(__file__).resolve().parents[3]
+except IndexError:
+    # Container image layout (/app/agent/main.py); env vars are already set.
+    _ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(_ROOT / ".env")
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 

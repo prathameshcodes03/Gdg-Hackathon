@@ -6,7 +6,7 @@ Live deployment recorded on 2026-12-05.
 | --- | --- | --- |
 | Frontend (React/Vite) | Vercel | https://dentora-dental-clinic-lac.vercel.app |
 | Backend (FastAPI) | Vercel Functions (Python runtime) | https://dentora-backend.vercel.app |
-| Agent worker (LiveKit/Sarvam) | LiveKit Cloud + local worker process | runs as `dental-agent` |
+| Agent worker (LiveKit/Sarvam) | LiveKit Cloud agent (`ap-south`) | deployed as `dental-agent` |
 
 The backend health endpoint is
 [`/api/health`](https://dentora-backend.vercel.app/api/health); the frontend
@@ -67,7 +67,26 @@ root `.env` (gitignored). The worker and backend must always use the same value;
 if the secret is rotated, update both the Vercel backend env and `.env`, then
 redeploy the backend and restart the worker.
 
-## Run the worker against the deployed backend
+## LiveKit Cloud agent
+
+The worker is deployed to LiveKit Cloud on the free tier (one agent):
+
+- Agent ID `CA_BJtZZcDj6eKJ`, region `ap-south`, dispatch name `dental-agent`.
+- Image: `services/agent/Dockerfile` (pyproject install; `python -m agent.main start`).
+- Secrets are applied with `lk agent deploy --id ... --secrets-file ...`; the file
+  contains the same backend, gateway, confirmation, Sarvam, Google, and database
+  values as the Vercel backend.
+- `lk --legacy-auth` uses the project API keys from `.env`; no browser sign-in.
+
+Redeploy after an agent change:
+
+```bash
+cd services/agent
+lk --legacy-auth agent deploy --id CA_BJtZZcDj6eKJ --secrets-file <secrets.env> --yes
+```
+
+## Local fallback worker
+
 
 From the repository root, Git Bash (note the path-conversion guard; without it
 `/api/agent` becomes a Windows path):
@@ -113,9 +132,13 @@ npx vercel@latest --prod --yes
   contains `dentora-backend.vercel.app`.
 - CORS preflight from the frontend origin returns `Access-Control-Allow-Origin`
   and exposes `Retry-After`.
-- A live WebRTC smoke call through the deployed backend and local worker asked
+- A live WebRTC smoke call through the deployed backend and cloud worker asked
   for Saturday hours and heard “We close at six in the evening on Saturdays, and
   we open at nine.”
+
+- Browser E2E on the live links: login → `/call` → faked microphone speech →
+  cloud agent answer in the UI; screenshots, audio, video, and transcript are in
+  [`../evidence/browser-live/`](../evidence/browser-live/).
 
 ## Known limits of this deployment
 
@@ -123,9 +146,8 @@ npx vercel@latest --prod --yes
   limiter and response cache are per instance, not global. The documented
   single-process semantics apply to a long-running host (Render/Railway/Fly);
   this deployment favors availability over exact global limits.
-- The agent worker is not hosted on Render (billing) and is not yet on LiveKit
-  Cloud; it runs as a local process. LiveKit Cloud agent deployment and Render
-  Blueprint creation are the next infrastructure steps once billing/LiveKit CLI
-  authentication is available.
+- The agent worker is hosted on LiveKit Cloud (free tier: one agent, region
+  `ap-south`); the local command is a fallback. Render remains blocked by
+  `payment_removed`, with `render.yaml` ready once billing is restored.
 - The Render Blueprint remains in `render.yaml` for a one-command deploy after
   billing is restored.

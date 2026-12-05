@@ -13,7 +13,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # so the repo-root `.env` overrides `services/agent/.env`, matching the previous
 # order while no longer depending on where the command was launched.
 _AGENT_DIR = Path(__file__).resolve().parents[1]  # services/agent
-_REPO_ROOT = Path(__file__).resolve().parents[3]  # repo root
+try:
+    _REPO_ROOT = Path(__file__).resolve().parents[3]  # repo root
+except IndexError:
+    # Container image layout (/app/agent/config.py); values come from env.
+    _REPO_ROOT = Path(__file__).resolve().parents[2]
 _BACKEND_DIR = _REPO_ROOT / "Backend"  # FastAPI app that owns the database
 
 SUPPORTED_LLM_PROVIDERS = ("sarvam", "google", "groq")
