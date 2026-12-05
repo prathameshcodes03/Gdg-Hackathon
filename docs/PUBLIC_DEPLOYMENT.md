@@ -1,11 +1,15 @@
 # Public Deployment Runbook — Dentora Dental Clinic Voice Agent
 
-**Status: pre-launch draft.** This is an operator runbook, not a certification.
-It separates controls that are **implemented in this repository** from work that
-is **pending the resilience rebase** and work that is **still required** before a
-public launch. A public deployment handles real patient data; do not expose this
+**Status: pre-launch draft; a live demo deployment exists.** This is an operator
+runbook, not a certification. It separates controls that are **implemented in
+this repository** from work that is **still required** before a public launch. A public deployment handles real patient data; do not expose this
 system to the internet until every **P0 blocker** in
 [§11](#11-go-live-checklist) is closed.
+
+**Current deployment (2026-12-05):** React and FastAPI run on Vercel; the
+LiveKit Cloud agent `dental-agent` runs in `ap-south` on the free tier. Render
+rejects new services with `402 payment_removed`, so the checked-in Blueprint is
+ready but unused. See [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
 
 Legal and data-protection obligations are in [`docs/COMPLIANCE.md`](COMPLIANCE.md).
 Neither document is legal advice.
@@ -375,9 +379,12 @@ Neon's pooled endpoint so the total connection count stays inside the plan.
 
 ### 6.1 Container
 
-The repository ships a Render Blueprint (`render.yaml`) but **no Dockerfile**.
-The blueprint runs the worker with `python -m agent.main start` and injects every
-secret as a `sync: false` value that must be filled in the hosting dashboard. The
+The repository ships a Render Blueprint (`render.yaml`) and a worker Dockerfile
+at `services/agent/Dockerfile`. The current deployment runs the worker on
+LiveKit Cloud (`dental-agent`, `ap-south`, free tier); the Blueprint remains
+ready for Render once billing is restored. The blueprint runs the worker with
+`python -m agent.main start` and injects every secret as a `sync: false` value
+that must be filled in the hosting dashboard. The
 worker needs a long-running container that:
 
 - installs `Backend/requirements.txt` and `pip install -e "services/agent"`;

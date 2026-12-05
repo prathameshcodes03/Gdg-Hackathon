@@ -10,6 +10,8 @@ escalates to a human with context.
 
 **Branch** `feat/ai-voice-agent-scaffold`. [Challenge verification](docs/CHALLENGE_VERIFICATION.md) · [Evidence](evidence/README.md) · [Deployment](docs/DEPLOYMENT.md)
 
+**Live:** [Frontend](https://dentora-dental-clinic-lac.vercel.app) · [Backend health](https://dentora-backend.vercel.app/api/health) · [Deployment runbook](docs/DEPLOYMENT.md)
+
 ## Stack
 
 | Layer | Choice |
@@ -23,7 +25,7 @@ escalates to a human with context.
 | Tools | MCP stdio server over the FastAPI `/api/agent` gateway |
 | Backend | FastAPI + SQLAlchemy + Alembic (`Backend/`) |
 | Database | Neon Postgres |
-| Deploy | Agent on LiveKit Cloud; React on Vercel; FastAPI on a non-sleeping host |
+| Deploy | Agent on LiveKit Cloud (`dental-agent`, ap-south, free tier); React and FastAPI on Vercel |
 
 ## Layout
 

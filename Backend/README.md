@@ -253,9 +253,10 @@ Import `Backend/postman/AI_Dental_Clinic_Receptionist.postman_collection.json` a
 ## 12. Known limitations (MVP)
 - No refresh tokens, token revocation/logout blocklist, or password-reset flow.
 - In-memory token-bucket rate limiting and the response cache are single-process
-  only. They are exact because one uvicorn process is deployed; do not scale the
-  backend horizontally without a shared limiter/cache (see
-  [resilience](../docs/RESILIENCE.md)).
+  only. They are exact on a long-running single-uvicorn host. The current Vercel
+  Functions deployment is per-request, so limits and caches are per instance; use
+  a shared limiter/cache before scaling a long-running backend horizontally (see
+  [resilience](../docs/RESILIENCE.md) and [deployment](../docs/DEPLOYMENT.md)).
 - `init_db()` still executes on FastAPI startup alongside Alembic migrations.
 - No endpoints yet for `COMPLETED` / `NO_SHOW` transitions, doctor schedule editing, or listing a patient's appointments.
 - Audit logs do not enforce cryptographic immutability.

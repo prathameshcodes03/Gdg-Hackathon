@@ -65,5 +65,5 @@ worker's usual Sarvam configuration.
 python scripts/naturalness_probe.py --output-dir recordings/naturalness
 ```
 
-The agent test suite recorded 79 passed and 2 skipped. A live request also
+The agent test suite recorded 258 passed and 2 skipped. A live request also
 confirmed that the conversation model accepted the generation settings.

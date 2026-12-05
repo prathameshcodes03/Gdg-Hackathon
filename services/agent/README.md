@@ -268,9 +268,21 @@ tests/resilience/      Concurrent backend benchmark and report generator
 
 ## LiveKit Cloud deploy
 
-The worker needs a long-running container (not Vercel). Free tier: 1,000 agent
-minutes/month, 5 concurrent sessions, 1 deployment. Use the LiveKit CLI or a
-Dockerfile; the agent registers as `dental-agent`.
+Deployed on LiveKit Cloud on the free tier as `dental-agent` (agent ID
+`CA_BJtZZcDj6eKJ`, region `ap-south`). The image is
+`services/agent/Dockerfile` (pyproject install, `python -m agent.main start`).
+Free tier: 1,000 agent minutes/month, 5 concurrent sessions, 1 agent.
+
+Redeploy after an agent change:
+
+```bash
+cd services/agent
+lk --legacy-auth agent deploy --id CA_BJtZZcDj6eKJ --secrets-file <secrets.env> --yes
+```
+
+The secrets file carries the same backend/gateway/confirmation values as the
+deployed FastAPI backend. `lk --legacy-auth` uses the project API keys from
+`.env`; no browser sign-in.
 
 ## Known integration points
 

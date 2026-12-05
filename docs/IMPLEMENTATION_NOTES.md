@@ -1,7 +1,7 @@
 # Implementation notes — AI voice pipeline + real backend
 
 - **Branch:** `feat/ai-voice-agent-scaffold`
-- **Date:** 4 Dec 2026
+- **Date:** 4 Dec 2026; deployment and verification updated 5 Dec 2026
 - **Owner:** AI pipeline / agentic workstream (Sahil)
 - **Status:** agent pipeline integrated with the real FastAPI backend; live audio
   still needs provider keys

@@ -24,7 +24,7 @@ Frozen 3 Dec 2026 for the GDG VCET Mini Hackathon. Submission deadline 5 Dec, 11
 | Agent control | Hybrid state machine + LLM | Code owns verification/confirmation gates; LLM owns language |
 | Knowledge | pgvector on Neon, strict threshold | Grounded answers; explicit refusal below threshold |
 | Tools | MCP stdio subprocess | Meets the MCP requirement; no extra hosting; decoupled from backend internals |
-| Deploy | Agent on LiveKit Cloud; React on Vercel | Agent workers need a long-running host; Vercel is not an option |
+| Deploy | Agent on LiveKit Cloud (`ap-south`); React and FastAPI on Vercel | Agent workers need a long-running host; Vercel Functions host the API |
 
 ## Runtime
 
@@ -32,7 +32,7 @@ Frozen 3 Dec 2026 for the GDG VCET Mini Hackathon. Submission deadline 5 Dec, 11
 Browser (React + livekit-client)
    │  WebRTC audio
    ▼
-LiveKit Cloud room ──dispatch──▶ Agent worker pool (Python 1.9.1, default 2)
+LiveKit Cloud room ──dispatch──▶ Agent worker (Python 1.9.1; cloud `dental-agent`, local launcher default 2)
                                    ├─ Sarvam STT ─▶ Sarvam LLM ─▶ Sarvam TTS
                                    ├─ DentalAgent state + confirmation gate
                                    └─ MCPToolset (stdio, one per call)

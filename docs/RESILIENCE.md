@@ -649,7 +649,7 @@ Benchmark (`services/agent/tests/resilience/load_test.py`):
 | Caching (backend) | `Backend/app/core/cache.py`: `TTLCache`, `response_cache`, `invalidate_availability`, `cache_control_for_path`; wired in clinic/services/dentists/availability/agent/analytics; invalidation after committed mutations | `Backend/tests/test_cache.py` (TTL, LRU, namespace invalidation, thread safety, header policy); `/api/health` `resilience.cache` counters; `evidence/resilience/benchmark.*` (139 hits / 15 misses in the limited run) |
 | Caching (KB) | `services/agent/agent/tools/mcp_server.py`: `kb_query_cache` lookup/upsert, normalized key, TTL; `services/agent/scripts/ingest_kb.py` invalidates after publish; table in `db/migrations/0002_agent.sql` | `services/agent/tests/test_kb_query_cache.py`: hit, miss, expiry, error fallback, ingest invalidation |
 | Provider retries | `services/agent/agent/providers.py`: `RetryingLLM`/`RetryingSTT`/`RetryingTTS`, `RetryingAPIConnectOptions`; applied in `agent/main.py`; exhaustion apology in `ProviderExhaustionFallback` | `services/agent/tests/test_provider_retries.py` (retryable 429/5xx/timeout, non-retryable 401, `max_retry=0`) and `test_worker_load_management.py` (fallback paths) |
-| Provider concurrency | `services/agent/agent/tools/mcp_server.py`: per-call `asyncio.Semaphore` (`MCP_OUTBOUND_CONCURRENCY=4`) around `_call` and `_embed`; per-worker admission in `agent/main.py` | Code inspection; concurrency test (planned) |
+| Provider concurrency | `services/agent/agent/tools/mcp_server.py`: per-call `asyncio.Semaphore` (`MCP_OUTBOUND_CONCURRENCY=4`) around `_call` and `_embed`; per-worker admission in `agent/main.py` | `test_provider_retries.py` / `test_worker_load_management.py`; live cloud smoke |
 | Frontend backoff | `Frontend/src/api.js`, `Frontend/src/lib/http.js`, `Frontend/src/hooks/usePolling.js`: timeout, GET retry, `Retry-After`, jittered backoff, in-flight coalescing, cache modes, visibility-aware polling | `Frontend/src/lib/http.test.js` (`node --test`) for parsing/backoff; polling behavior needs a manual check |
 
 ## 15. Implementation status and verification
@@ -677,11 +677,13 @@ Recorded verification (2026-12-05):
 | Check | Result |
 | --- | --- |
 | Full backend suite | `188 passed` |
-| Agent suite | 138 passed, 2 skipped |
+| Agent suite | 258 passed, 2 skipped |
 | Frontend helpers | 11/11 `node --test`; production build passes |
 | Backend benchmark (20 clients, 20 s) | 6,124 requests; 0 5xx; 5,966/5,966 429s with `Retry-After`; 139/15 cache hits/misses in the limited run |
 | Worker distribution | `worker-0` and `worker-1` handled one live call each; grounded 6 PM replies; 1,594 / 2,492 ms |
 | Evidence | [`../evidence/resilience/`](../evidence/resilience/) |
+| Live agent | LiveKit Cloud `dental-agent` (ap-south, free tier) answered a live smoke call with grounded Saturday 6 PM | [Deployment](DEPLOYMENT.md) |
+| Live browser E2E | Vercel login → `/call` → faked microphone → cloud agent answer in the UI | [`../evidence/browser-live/`](../evidence/browser-live/) |
 
 Deliberate gaps and approximations:
 
