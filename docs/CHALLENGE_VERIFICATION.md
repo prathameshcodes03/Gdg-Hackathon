@@ -95,6 +95,23 @@ The full per-scenario transcript, checks, audio, and machine-readable metrics
 are in [`../evidence/headless/`](../evidence/headless/) in this repository;
 the raw set also exists in the dated folder adjacent to the checkout.
 
+## Resilience verification
+
+The backend runs one uvicorn process; the LiveKit worker pool runs two workers
+under one agent name. The design, knobs, and deliberate gaps are in
+[RESILIENCE.md](RESILIENCE.md).
+
+| Concern | Verified result | Evidence |
+| --- | --- | --- |
+| Rate limiting | 20 concurrent clients for 20 s: 6,124 requests, 0 5xx, 0 transport errors, and 5,966/5,966 429s carried `Retry-After`. | [`../evidence/resilience/benchmark.md`](../evidence/resilience/benchmark.md) |
+| Caching | 139 hits / 15 misses during the limited run; 93.6% hit rate with limits off. | `benchmark.*` |
+| Batching / queue | `tool_events` 20 rows / 500 ms, bounded drop-oldest, call-end and MCP-shutdown flush; unit tests cover size, timer, overflow, and fail-open. | `services/agent/tests/test_call_telemetry.py` |
+| Load balancing | Two concurrent live calls landed on `worker-0` and `worker-1`; both gave grounded Saturday 6 PM answers (1,594 / 2,492 ms). | [`../evidence/resilience/worker_distribution.md`](../evidence/resilience/worker_distribution.md) |
+| Suites | Backend `188 passed`; agent 138 passed, 2 skipped; frontend 11/11 helper tests and a passing production build. | This repository |
+
+The benchmark's 429s are intentional: 20 clients exceed the public 60/min/IP and
+auth 5/min budgets. The two distribution calls cost ₹0.8858 + ₹0.8376.
+
 ## Live baseline
 
 An isolated worker handled one recorded call on LiveKit Cloud. The caller asked

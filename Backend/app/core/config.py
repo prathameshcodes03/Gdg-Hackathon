@@ -39,8 +39,31 @@ class Settings(BaseSettings):
     db_pool_recycle: int = 300  # seconds; refresh connections (Neon scales to zero)
 
     # Basic abuse protection (not production-grade auth).
+    # One backend process is deployed, so the shared in-process limiter is exact.
     rate_limit_enabled: bool = True
+    # Generic/legacy per-IP budget (kept for RATE_LIMIT_PER_MINUTE compatibility).
     rate_limit_per_minute: int = 120
+    # Credential endpoints: tight per-IP budget + burst for login/register.
+    rate_limit_auth_per_minute: int = 5
+    rate_limit_auth_burst: int = 10
+    # Agent tool gateway: per-call-id budget, plus a per-IP safety ceiling.
+    rate_limit_agent_per_minute: int = 60
+    rate_limit_agent_burst: int = 60
+    rate_limit_agent_ip_per_minute: int = 120
+    rate_limit_agent_ip_burst: int = 120
+    # Authenticated APIs: stable per-user budget derived from the JWT subject.
+    rate_limit_staff_per_minute: int = 120
+    rate_limit_staff_burst: int = 120
+    # Public discovery endpoints: per-IP budget.
+    rate_limit_public_per_minute: int = 60
+    rate_limit_public_burst: int = 60
+
+    # In-process response cache (single-process deployment; no Redis).
+    cache_enabled: bool = True
+    cache_ttl_business_seconds: int = 300
+    cache_ttl_availability_seconds: int = 10
+    cache_ttl_analytics_seconds: int = 30
+    cache_max_entries: int = 2048
 
     # Comma-separated browser origins allowed by CORS (empty disables cross-origin requests).
     # Wildcard "*" is rejected so credentials/auth headers cannot be exposed to arbitrary origins.

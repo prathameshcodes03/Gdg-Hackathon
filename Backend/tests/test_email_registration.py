@@ -78,7 +78,6 @@ def test_resend_cooldown_and_replaces_code(client, db):
 def test_registration_without_verification_and_duplicate_email(client, db):
     payload = {"name": "No Verify", "email": "noverify@example.invalid", "phone": "+919876543213", "password": "StrongPassword123", "verification_token": "a" * 40}
     assert client.post("/api/auth/register", json=payload).status_code == 400
-    _request(client, payload["email"])
     from tests._helpers import register_verified
     payload.pop("verification_token")
     assert register_verified(client, payload).status_code == 201

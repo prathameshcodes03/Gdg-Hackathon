@@ -71,6 +71,22 @@ CREATE TABLE IF NOT EXISTS kb_chunks (
 CREATE INDEX IF NOT EXISTS kb_chunks_embedding_idx
     ON kb_chunks USING hnsw (embedding vector_cosine_ops);
 
+-- Short-lived cache for search_knowledge. The agent hashes the normalized
+-- query, top_k, and KB/embedding version into query_hash, so a re-ingest can
+-- invalidate every entry with a single DELETE. Expired rows are treated as
+-- misses and removed opportunistically.
+CREATE TABLE IF NOT EXISTS kb_query_cache (
+    query_hash       text PRIMARY KEY,
+    normalized_query text NOT NULL,
+    top_k            int NOT NULL,
+    results          jsonb NOT NULL DEFAULT '[]'::jsonb,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    expires_at       timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS kb_query_cache_expires_at_idx
+    ON kb_query_cache (expires_at);
+
 -- Prices are configuration, not code. Update when a provider changes rates.
 CREATE TABLE IF NOT EXISTS prices (
     key       text PRIMARY KEY,

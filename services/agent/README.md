@@ -120,6 +120,68 @@ near the provider's take-to-take timing noise, so the pair is listening evidence
 and the wide anchors are the bounded statistical check. It never prints the API
 key. Use `--output-dir` to choose where the WAVs and `manifest.json` land.
 
+## Resilience and operations
+
+The worker is designed to run as a small pool under one LiveKit agent name;
+the full decision record is [`docs/RESILIENCE.md`](../../docs/RESILIENCE.md).
+
+### Worker pool and admission
+
+```bat
+:: from the repo root — default 2 workers, AGENT_WORKERS or --workers overrides
+.venv\Scripts\python.exe services\agent\scripts\run_workers.py
+.venv\Scripts\python.exe services\agent\scripts\run_workers.py --workers 4
+```
+
+Every child runs `python -m agent.main dev` with the same environment and
+therefore the same `LIVEKIT_AGENT_NAME`. The supervisor forwards shutdown
+signals, restarts a crashed worker with 0.5–30 s backoff, and logs a 15-second
+heartbeat with per-worker `calls_started` and `active_calls`.
+
+`MAX_CONCURRENT_CALLS_PER_WORKER` (default 10) admits calls per process. A
+dispatched call waits up to `CALL_SLOT_WAIT_TIMEOUT_SECONDS` (default 60) for a
+slot, then proceeds anyway with a warning; calls are not silently dropped.
+Each call's MCP subprocess caps outbound backend/embedding requests at
+`MCP_OUTBOUND_CONCURRENCY` (default 4).
+
+### Telemetry batching and queueing
+
+`tool_events` are batched: 20 rows or 500 ms, whichever first
+(`TOOL_EVENT_BATCH_SIZE`, `TOOL_EVENT_FLUSH_INTERVAL_MS`). The buffer is bounded
+at 200 rows (`TOOL_EVENT_BUFFER_MAX`); overflow drops the oldest rows and counts
+them. `finish_call` flushes before finalizing the call row and the MCP server
+flushes at subprocess shutdown. Counters are logged at call end and exposed by
+`metrics.tool_event_batch_stats()`. Turns are written once per call at finalize.
+Bookings, identity checks, and handoffs are never batched.
+
+### Retries and fallbacks
+
+- LLM/STT/TTS retries: 2 retries (3 attempts), 0.5 s exponential base, ±25 %
+  jitter, 8 s cap (`PROVIDER_MAX_RETRIES`, `PROVIDER_RETRY_*`). After the final
+  unrecoverable error the worker speaks a fixed "nothing was booked or changed"
+  apology and ends the call; if TTS is the failed provider it ends silently.
+- Handoff creation: 3 attempts (initial + 2 retries) with 0.25 s exponential
+  base and jitter (`HANDOFF_RETRY_BASE_SECONDS`), transient failures only
+  (timeout/connection, `429`, `5xx`). After exhaustion the prompt's phone-number
+  fallback is spoken. There is no outbox.
+- `search_knowledge` caches normalized query embeddings/results in Postgres for
+  15 minutes (`KB_CACHE_TTL_SECONDS`); `ingest_kb.py` clears the cache after a
+  successful publish.
+
+### Verification
+
+```bash
+cd services/agent
+python -m pytest tests -q
+```
+
+The resilience-specific tests are `test_call_telemetry.py`,
+`test_provider_retries.py`, `test_worker_load_management.py`,
+`test_handoff_retries.py`, and `test_kb_query_cache.py`. The concurrent backend
+benchmark is `tests/resilience/load_test.py`; run the worker with
+`--agent-log` pointed at a captured worker log to include telemetry queue
+counters.
+
 ## Preflight
 
 `scripts/preflight.py` is offline and deterministic by default. It validates the
@@ -199,7 +261,9 @@ scripts/apply_agent_schema.py  Apply db/migrations/0002_agent.sql (pgvector)
 scripts/ingest_kb.py   Chunk + embed + upsert
 scripts/preflight.py   Offline config checks; --live for bounded provider probes
 scripts/mint_token.py  Dev room token with agent dispatch (unique room by default)
+scripts/run_workers.py Multi-worker supervisor (default 2) with restart backoff
 tests/live_verification/  Live WebRTC scenario harness (paid providers; deletes fixtures)
+tests/resilience/      Concurrent backend benchmark and report generator
 ```
 
 ## LiveKit Cloud deploy

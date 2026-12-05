@@ -28,3 +28,13 @@ token:
 
 preflight:
 	cd services/agent && python scripts/preflight.py
+
+.PHONY: workers load-test
+
+# Default two workers; override with `AGENT_WORKERS=4 make workers`.
+workers:
+	cd services/agent && python scripts/run_workers.py
+
+# Configure with LOAD_TEST_BASE_URL / LOAD_TEST_CONCURRENCY / ... env vars.
+load-test:
+	cd services/agent && python tests/resilience/load_test.py

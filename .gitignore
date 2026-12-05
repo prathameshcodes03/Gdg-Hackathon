@@ -29,6 +29,9 @@ recordings/
 !evidence/**/*.wav
 !evidence/**/*.log
 
+# Agent worktrees / local tooling
+.claude/
+
 # OS / editor
 .DS_Store
 Thumbs.db

@@ -53,6 +53,12 @@ DELETE FROM kb_chunks
 WHERE source = $1 AND chunk_index >= $2
 """
 
+# Any cached search answer may reference chunks that were just replaced.
+# Clearing the whole table is cheap at this scale and is the preferred approach
+# over maintaining a version column. Failure here is non-fatal: the cache is
+# short-lived (15 minutes) and the new KB is already published.
+_CACHE_INVALIDATE_SQL = "DELETE FROM kb_query_cache"
+
 _SCHEMA_DIMENSION_SQL = """
 SELECT format_type(a.atttypid, a.atttypmod)
 FROM pg_attribute a
@@ -279,6 +285,22 @@ async def publish_kb(
                 )
                 if status.startswith("DELETE "):
                     pruned += int(status.rsplit(" ", 1)[-1])
+
+        # Only after the publish commits. A stale cache entry is worse than no
+        # cache, but a missing cache table or a failed delete must not undo a
+        # successful publish.
+        try:
+            status = await connection.execute(_CACHE_INVALIDATE_SQL)
+            if status.startswith("DELETE "):
+                invalidated = int(status.rsplit(" ", 1)[-1])
+                if invalidated:
+                    print(f"invalidated {invalidated} cached KB queries")
+        except Exception as exc:  # noqa: BLE001 - publish already succeeded
+            print(
+                "warning: published KB but could not clear kb_query_cache: "
+                f"{exc}",
+                file=sys.stderr,
+            )
     return upserted, pruned
 
 

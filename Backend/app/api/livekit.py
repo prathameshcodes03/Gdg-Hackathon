@@ -9,12 +9,12 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, status
 
 from app.core.config import get_settings
 from app.core.dependencies import get_current_user
 from app.core.exceptions import ForbiddenError
-from app.core.security import RateLimiter, enforce_rate_limit
+from app.core.security import enforce_staff_rate_limit
 from app.models.user import User
 from app.schemas.livekit import (
     LiveKitStatusResponse,
@@ -30,8 +30,6 @@ from app.services.livekit_service import (
 )
 
 router = APIRouter(prefix="/api/livekit", tags=["Live voice"])
-
-_limiter = RateLimiter()
 
 
 def _caller_room(user: User, requested: str | None) -> str:
@@ -54,13 +52,12 @@ def status_endpoint() -> dict[str, object]:
     "/token",
     response_model=RoomTokenResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_staff_rate_limit)],
 )
 def mint_caller_token(
     body: RoomTokenRequest,
-    request: Request,
     user: User = Depends(get_current_user),
 ) -> RoomTokenResponse:
-    enforce_rate_limit(request, _limiter)
     room_name = _caller_room(user, body.room_name)
     identity = (
         f"patient:{user.patient_id}" if user.patient_id is not None else f"user:{user.id}"

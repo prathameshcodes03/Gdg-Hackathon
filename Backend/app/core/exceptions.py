@@ -13,9 +13,16 @@ class AppError(Exception):
     code: str = "INTERNAL_ERROR"
     message: str = "An unexpected error occurred."
 
-    def __init__(self, message: str | None = None, *, details: dict | None = None):
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        details: dict | None = None,
+        headers: dict[str, str] | None = None,
+    ):
         self.message = message or self.message
         self.details = details or {}
+        self.headers = headers or {}
         super().__init__(self.message)
 
 
@@ -99,9 +106,22 @@ def _envelope(code: str, message: str, details: dict | None = None) -> dict:
 
 
 async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
+    headers = dict(exc.headers)
+    details = exc.details
+    if exc.code == "RATE_LIMITED":
+        # Always give clients a concrete retry delay, both in the body (for the
+        # UI) and as an integer-seconds Retry-After header (for proxies/SDKs).
+        try:
+            retry_after = int(details.get("retry_after_seconds", 60))
+        except (TypeError, ValueError):
+            retry_after = 60
+        retry_after = max(1, retry_after)
+        details = {**details, "retry_after_seconds": retry_after}
+        headers.setdefault("Retry-After", str(retry_after))
     return JSONResponse(
         status_code=exc.status_code,
-        content=_envelope(exc.code, exc.message, exc.details),
+        content=_envelope(exc.code, exc.message, details),
+        headers=headers or None,
     )
 
 

@@ -7,8 +7,14 @@ destructive tool verifies a code-minted confirmation reference before forwarding
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
+import json
+import logging
 import os
+import random
 import time
+from contextlib import asynccontextmanager
 from typing import Any
 
 import asyncpg
@@ -22,6 +28,8 @@ from agent.confirmation import (
     verify_confirmation_ref,
 )
 
+logger = logging.getLogger("agent.mcp_server")
+
 API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 # Real FastAPI mounts the agent gateway under /api/agent; the mock serves the
 # same contract at the root, so API_PREFIX is configurable (empty for the mock).
@@ -31,12 +39,100 @@ CONFIRMATION_SECRET = os.getenv("CONFIRMATION_SECRET", "dev-change-me")
 KB_MATCH_THRESHOLD = float(os.getenv("KB_MATCH_THRESHOLD", "0.55"))
 TELEMETRY_CALL_ID = os.getenv("MCP_TELEMETRY_CALL_ID", "")
 
-mcp = MCPServer("bright-smile-tools")
+# One outbound budget per process/loop: a single call may hold at most this
+# many concurrent backend/embedding requests, keeping a burst from fanning out
+# unbounded. Each call gets its own MCP subprocess, so this is effectively
+# per-call.
+DEFAULT_OUTBOUND_CONCURRENCY = 4
+_OUTBOUND_SEMAPHORE_ATTR = "_bright_smile_mcp_outbound_semaphore"
+
+# Tool retries. Only transient outcomes are retried; a 4xx is final.
+HANDOFF_MAX_ATTEMPTS = 3
+HANDOFF_RETRY_BASE_SECONDS = float(os.getenv("HANDOFF_RETRY_BASE_SECONDS", "0.25"))
+
+# search_knowledge cache. The TTL is deliberately short: re-ingest clears the
+# table, but a short TTL also bounds staleness if that invalidation is missed.
+DEFAULT_KB_CACHE_TTL_SECONDS = 900
+_KB_CACHE_LOOKUP_SQL = """
+SELECT results, expires_at <= now() AS expired
+FROM kb_query_cache
+WHERE query_hash = $1
+"""
+_KB_CACHE_UPSERT_SQL = """
+INSERT INTO kb_query_cache (query_hash, normalized_query, top_k, results, expires_at)
+VALUES ($1, $2, $3, $4::jsonb, now() + ($5::int * interval '1 second'))
+ON CONFLICT (query_hash) DO UPDATE SET
+    normalized_query = EXCLUDED.normalized_query,
+    top_k = EXCLUDED.top_k,
+    results = EXCLUDED.results,
+    created_at = now(),
+    expires_at = EXCLUDED.expires_at
+"""
+_KB_CACHE_DELETE_SQL = "DELETE FROM kb_query_cache WHERE query_hash = $1"
+
+_KB_CACHE_STATS: dict[str, int] = {
+    "hit": 0,
+    "miss": 0,
+    "expired": 0,
+    "write": 0,
+    "error": 0,
+}
+
+
+def _outbound_semaphore() -> asyncio.Semaphore:
+    """Lazily create the outbound semaphore on the running loop.
+
+    asyncio primitives bind to the loop that created them; keying the semaphore
+    by loop keeps the MCP subprocess (one loop) correct and tests that use a
+    fresh loop per test isolated from each other.
+    """
+    loop = asyncio.get_running_loop()
+    semaphore = getattr(loop, _OUTBOUND_SEMAPHORE_ATTR, None)
+    if semaphore is None:
+        try:
+            limit = max(
+                1,
+                int(
+                    os.getenv(
+                        "MCP_OUTBOUND_CONCURRENCY",
+                        str(DEFAULT_OUTBOUND_CONCURRENCY),
+                    )
+                ),
+            )
+        except ValueError:
+            limit = DEFAULT_OUTBOUND_CONCURRENCY
+        semaphore = asyncio.Semaphore(limit)
+        setattr(loop, _OUTBOUND_SEMAPHORE_ATTR, semaphore)
+    return semaphore
+
+
+@asynccontextmanager
+async def _metrics_lifespan(_server: Any):
+    # The MCP subprocess owns the tool_events buffer, so its shutdown is the
+    # last chance to persist rows that have not reached the batch/time trigger.
+    try:
+        yield None
+    finally:
+        try:
+            flushed = await metrics.flush_tool_events()
+            logger.info(
+                "mcp shutdown: flushed %d pending tool_events; %s",
+                flushed,
+                metrics.tool_event_batch_stats(),
+            )
+        except Exception:  # noqa: BLE001 - shutdown must not crash
+            logger.warning("mcp shutdown telemetry flush failed", exc_info=True)
+
+
+mcp = MCPServer("bright-smile-tools", lifespan=_metrics_lifespan)
 
 _pool: asyncpg.Pool | None = None
 
 
 # ── Plumbing ───────────────────────────────────────────────────────
+_CALL_ID = os.environ.get("MCP_TELEMETRY_CALL_ID", "").strip()
+
+
 async def _call(
     method: str,
     path: str,
@@ -45,15 +141,21 @@ async def _call(
     headers: dict[str, str] | None = None,
     params: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    request_headers = dict(headers or {})
+    # The backend's agent limiter keys on this header; include it on reads and
+    # writes so calls do not collapse into the shared per-IP bucket.
+    if _CALL_ID and "X-Call-Id" not in request_headers:
+        request_headers["X-Call-Id"] = _CALL_ID
     try:
-        async with httpx.AsyncClient(timeout=API_TIMEOUT) as client:
-            response = await client.request(
-                method,
-                f"{API_BASE_URL}{API_PREFIX}{path}",
-                json=json_body,
-                headers=headers or {},
-                params=params,
-            )
+        async with _outbound_semaphore():
+            async with httpx.AsyncClient(timeout=API_TIMEOUT) as client:
+                response = await client.request(
+                    method,
+                    f"{API_BASE_URL}{API_PREFIX}{path}",
+                    json=json_body,
+                    headers=request_headers,
+                    params=params,
+                )
     except httpx.TimeoutException:
         return {"ok": False, "status": 0, "error": "timeout: the backend did not respond"}
     except httpx.HTTPError as exc:
@@ -75,6 +177,64 @@ async def _call(
                 detail = payload.get("detail")
         return {"ok": False, "status": response.status_code, "error": detail or payload}
     return {"ok": True, "status": response.status_code, "data": payload}
+
+
+def _is_transient_failure(result: dict[str, Any]) -> bool:
+    """Timeout/connection failures, 429, and 5xx are worth retrying."""
+    status = result.get("status")
+    if status == 0:  # timeout or connection error, never an HTTP response
+        return True
+    if isinstance(status, int):
+        return status == 429 or 500 <= status < 600
+    return False
+
+
+async def _call_with_retry(
+    method: str,
+    path: str,
+    *,
+    json_body: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    params: dict[str, Any] | None = None,
+    max_attempts: int | None = None,
+    base_delay: float | None = None,
+) -> dict[str, Any]:
+    """Retry only transient failures, with exponential backoff and jitter.
+
+    The final result (success or the last structured error) is always returned;
+    after exhaustion the caller keeps its existing phone-number fallback.
+    """
+    attempts = max(1, HANDOFF_MAX_ATTEMPTS if max_attempts is None else max_attempts)
+    if base_delay is None:
+        base_delay = HANDOFF_RETRY_BASE_SECONDS
+    result: dict[str, Any] = {
+        "ok": False,
+        "status": 0,
+        "error": "no attempt was made",
+    }
+    for attempt in range(1, attempts + 1):
+        result = await _call(
+            method,
+            path,
+            json_body=json_body,
+            headers=headers,
+            params=params,
+        )
+        if result.get("ok") or not _is_transient_failure(result) or attempt == attempts:
+            return result
+        delay = base_delay * (2 ** (attempt - 1))
+        delay += random.uniform(0, delay * 0.25)
+        logger.warning(
+            "%s %s attempt %d/%d failed transiently (%s); retrying in %.2fs",
+            method,
+            path,
+            attempt,
+            attempts,
+            result.get("error"),
+            delay,
+        )
+        await asyncio.sleep(delay)
+    return result
 
 
 async def _record(
@@ -165,21 +325,109 @@ async def _embed(text: str) -> list[float] | None:
     dim = int(os.getenv("EMBEDDING_DIM", "768"))
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:embedContent"
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.post(
-                url,
-                headers={"x-goog-api-key": api_key},
-                json={
-                    "model": f"models/{model}",
-                    "content": {"parts": [{"text": text}]},
-                    "outputDimensionality": dim,
-                },
-            )
+        async with _outbound_semaphore():
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.post(
+                    url,
+                    headers={"x-goog-api-key": api_key},
+                    json={
+                        "model": f"models/{model}",
+                        "content": {"parts": [{"text": text}]},
+                        "outputDimensionality": dim,
+                    },
+                )
     except httpx.HTTPError:
         return None
     if response.status_code >= 400:
         return None
     return response.json().get("embedding", {}).get("values")
+
+
+# ── KB query cache ─────────────────────────────────────────────────
+def _normalize_query(query: str) -> str:
+    """Lowercase and collapse whitespace so cosmetic differences share a row."""
+    return " ".join(query.lower().split())
+
+
+def _kb_cache_ttl_seconds() -> int:
+    raw = os.getenv("KB_CACHE_TTL_SECONDS", str(DEFAULT_KB_CACHE_TTL_SECONDS))
+    try:
+        return max(1, int(float(raw)))
+    except (TypeError, ValueError):
+        return DEFAULT_KB_CACHE_TTL_SECONDS
+
+
+def _kb_query_key(normalized_query: str, top_k: int) -> str:
+    """Hash everything that makes a cached result set reusable.
+
+    The KB/embedding version is part of the key as a second line of defence;
+    re-ingest deletes every row, so bumping it is not required in normal use.
+    """
+    payload = "\x1f".join(
+        (
+            normalized_query,
+            str(top_k),
+            os.getenv("KB_INDEX_VERSION", "1"),
+            os.getenv("EMBEDDING_MODEL", "gemini-embedding-001"),
+            os.getenv("EMBEDDING_DIM", "768"),
+        )
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _decode_cached_results(raw: Any) -> list[dict[str, Any]] | None:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return None
+    if not isinstance(raw, list):
+        return None
+    return raw
+
+
+async def _kb_cache_lookup(pool: asyncpg.Pool, query_hash: str) -> list[dict[str, Any]] | None:
+    row = await pool.fetchrow(_KB_CACHE_LOOKUP_SQL, query_hash)
+    if row is None:
+        _KB_CACHE_STATS["miss"] += 1
+        return None
+    if row["expired"]:
+        _KB_CACHE_STATS["expired"] += 1
+        _KB_CACHE_STATS["miss"] += 1
+        try:
+            await pool.execute(_KB_CACHE_DELETE_SQL, query_hash)
+        except Exception:  # noqa: BLE001 - expiry cleanup is best effort
+            logger.debug("kb cache expiry cleanup failed", exc_info=True)
+        return None
+    results = _decode_cached_results(row["results"])
+    if results is None:
+        _KB_CACHE_STATS["miss"] += 1
+        return None
+    _KB_CACHE_STATS["hit"] += 1
+    return results
+
+
+async def _kb_cache_store(
+    pool: asyncpg.Pool,
+    query_hash: str,
+    normalized_query: str,
+    top_k: int,
+    results: list[dict[str, Any]],
+) -> None:
+    await pool.execute(
+        _KB_CACHE_UPSERT_SQL,
+        query_hash,
+        normalized_query,
+        top_k,
+        json.dumps(results),
+        _kb_cache_ttl_seconds(),
+    )
+    _KB_CACHE_STATS["write"] += 1
+
+
+def kb_cache_stats() -> dict[str, int]:
+    """Hit/miss/expired/write/error counters for health and logs."""
+    return dict(_KB_CACHE_STATS)
 
 
 # ── Read tools ─────────────────────────────────────────────────────
@@ -445,7 +693,7 @@ async def create_handoff_ticket(
         summary: Two or three sentences the human needs to continue the call.
     """
     started = time.perf_counter()
-    result = await _call(
+    result = await _call_with_retry(
         "POST",
         "/handoffs",
         json_body={"call_id": call_id, "reason": reason, "summary": summary},
@@ -467,6 +715,28 @@ async def search_knowledge(query: str, top_k: int = 4, call_id: str = "") -> dic
     started = time.perf_counter()
     top_k = max(1, min(int(top_k), 6))
 
+    normalized_query = _normalize_query(query)
+    query_hash = _kb_query_key(normalized_query, top_k)
+
+    # Cache lookup is skipped entirely when there is no database. Any cache
+    # error falls through to the live path rather than failing the tool.
+    pool: asyncpg.Pool | None = None
+    try:
+        pool = await _get_pool()
+    except Exception as exc:  # noqa: BLE001 - fail open
+        logger.warning("kb pool unavailable: %s", exc)
+    if pool is not None:
+        try:
+            cached = await _kb_cache_lookup(pool, query_hash)
+        except Exception as exc:  # noqa: BLE001 - fail open
+            _KB_CACHE_STATS["error"] += 1
+            logger.warning("kb cache lookup failed; using live search: %s", exc)
+            cached = None
+        if cached is not None:
+            result = {"ok": True, "results": cached, "threshold": KB_MATCH_THRESHOLD}
+            await _record(call_id, "search_knowledge", {"query": query}, result, started)
+            return result
+
     embedding = await _embed(query)
     if embedding is None:
         result = {
@@ -480,7 +750,8 @@ async def search_knowledge(query: str, top_k: int = 4, call_id: str = "") -> dic
 
     vector = "[" + ",".join(f"{value:.8f}" for value in embedding) + "]"
     try:
-        pool = await _get_pool()
+        if pool is None:
+            pool = await _get_pool()
         if pool is None:
             raise RuntimeError("DATABASE_URL not set")
         rows = await pool.fetch(
@@ -512,6 +783,12 @@ async def search_knowledge(query: str, top_k: int = 4, call_id: str = "") -> dic
         for row in rows
         if float(row["score"]) >= KB_MATCH_THRESHOLD
     ]
+    if pool is not None:
+        try:
+            await _kb_cache_store(pool, query_hash, normalized_query, top_k, results)
+        except Exception as exc:  # noqa: BLE001 - results are still valid
+            _KB_CACHE_STATS["error"] += 1
+            logger.warning("kb cache write failed; returning live results: %s", exc)
     result = {"ok": True, "results": results, "threshold": KB_MATCH_THRESHOLD}
     await _record(call_id, "search_knowledge", {"query": query}, result, started)
     return result

@@ -11,6 +11,7 @@ import json
 import logging
 import threading
 import weakref
+from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
@@ -42,6 +43,167 @@ class CallUsage:
     tts_chars: int
     cost_inr: float
 
+
+@dataclass(frozen=True)
+class ToolEventBatchStats:
+    """Snapshot of the in-process tool_events batcher, for logs and health."""
+
+    queued: int
+    flushed: int
+    dropped: int
+    batches: int
+    failures: int = 0
+
+
+_TOOL_EVENT_INSERT_SQL = """
+INSERT INTO tool_events (call_id, tool_name, args, result, status, latency_ms)
+VALUES ($1,$2,$3::jsonb,$4::jsonb,$5,$6)
+"""
+
+# Batch bounds. The settings override these defaults; getattr keeps the batcher
+# working with the minimal settings doubles used by existing tests.
+DEFAULT_TOOL_EVENT_BATCH_SIZE = 20
+DEFAULT_TOOL_EVENT_FLUSH_INTERVAL_MS = 500
+DEFAULT_TOOL_EVENT_BUFFER_MAX = 200
+
+
+def _tool_event_batch_config() -> tuple[int, float, int]:
+    settings = get_settings()
+
+    def _positive_int(name: str, default: int) -> int:
+        try:
+            return int(getattr(settings, name, default) or default)
+        except (TypeError, ValueError):
+            return default
+
+    batch_size = max(1, _positive_int("tool_event_batch_size", DEFAULT_TOOL_EVENT_BATCH_SIZE))
+    interval_ms = max(
+        10, _positive_int("tool_event_flush_interval_ms", DEFAULT_TOOL_EVENT_FLUSH_INTERVAL_MS)
+    )
+    buffer_max = max(1, _positive_int("tool_event_buffer_max", DEFAULT_TOOL_EVENT_BUFFER_MAX))
+    return batch_size, interval_ms / 1000.0, buffer_max
+
+
+class _ToolEventBatcher:
+    """Bounded, fail-open batching for the tool_events audit trail.
+
+    Rows are written by ``flush`` at ``batch_size`` rows or every
+    ``flush_interval`` seconds, whichever comes first. The queue is bounded by
+    ``buffer_max``; overflow drops the oldest rows and counts them. Every
+    database error is swallowed and logged: telemetry must never break a call.
+    """
+
+    __slots__ = (
+        "batch_size",
+        "flush_interval",
+        "max_buffer",
+        "queue",
+        "flushed",
+        "dropped",
+        "batches",
+        "failures",
+        "_timer",
+        "_flush_lock",
+        "_overflow_logged",
+    )
+
+    def __init__(self, batch_size: int, flush_interval: float, max_buffer: int) -> None:
+        self.batch_size = batch_size
+        self.flush_interval = flush_interval
+        self.max_buffer = max_buffer
+        self.queue: deque[tuple] = deque()
+        self.flushed = 0
+        self.dropped = 0
+        self.batches = 0
+        self.failures = 0
+        self._timer: asyncio.Task[None] | None = None
+        self._flush_lock = asyncio.Lock()
+        self._overflow_logged = False
+
+    def stats(self) -> ToolEventBatchStats:
+        return ToolEventBatchStats(
+            queued=len(self.queue),
+            flushed=self.flushed,
+            dropped=self.dropped,
+            batches=self.batches,
+            failures=self.failures,
+        )
+
+    async def enqueue(self, row: tuple) -> None:
+        while len(self.queue) >= self.max_buffer:
+            self.queue.popleft()
+            self.dropped += 1
+            if not self._overflow_logged:
+                logger.warning(
+                    "tool_events buffer full (%d rows); dropping oldest events",
+                    self.max_buffer,
+                )
+                self._overflow_logged = True
+        self.queue.append(row)
+        if len(self.queue) >= self.batch_size:
+            await self.flush()
+        else:
+            self._ensure_timer()
+
+    def _ensure_timer(self) -> None:
+        if self._timer is not None and not self._timer.done():
+            return
+        try:
+            self._timer = asyncio.get_running_loop().create_task(self._flush_after_interval())
+        except RuntimeError:  # no running loop: finish_call/manual flush will drain
+            self._timer = None
+
+    async def _flush_after_interval(self) -> None:
+        task = asyncio.current_task()
+        try:
+            await asyncio.sleep(self.flush_interval)
+            await self.flush()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - fail open
+            logger.warning("tool_events timer flush failed", exc_info=True)
+        finally:
+            if self._timer is task:
+                self._timer = None
+            if self.queue:
+                self._ensure_timer()
+
+    async def flush(self) -> int:
+        """Write every queued row. Returns the number written."""
+        async with self._flush_lock:
+            timer = self._timer
+            if timer is not None and timer is not asyncio.current_task() and not timer.done():
+                timer.cancel()
+            self._timer = None
+            if not self.queue:
+                return 0
+
+            rows = list(self.queue)
+            self.queue.clear()
+            pool = await _get_pool()
+            if pool is None:
+                self.dropped += len(rows)
+                return 0
+            try:
+                await pool.executemany(_TOOL_EVENT_INSERT_SQL, rows)
+            except Exception as exc:  # noqa: BLE001 - fail open
+                self.failures += 1
+                self.dropped += len(rows)
+                logger.warning(
+                    "tool_events batch flush failed; dropped %d rows: %s",
+                    len(rows),
+                    exc,
+                )
+                return 0
+
+            self.flushed += len(rows)
+            self.batches += 1
+            self._overflow_logged = False
+            if self.queue:
+                self._ensure_timer()
+            return len(rows)
+
+
 # LiveKit's threaded job executor (used on Windows) runs each job in a new
 # thread with its own event loop. asyncpg pools and asyncio locks are bound to
 # the loop that created them, so one module-global pool breaks every call after
@@ -51,11 +213,12 @@ _LOOP_STATE_ATTR = "_bright_smile_metrics_state"
 
 
 class _LoopState:
-    __slots__ = ("lock", "pool")
+    __slots__ = ("lock", "pool", "tool_events")
 
     def __init__(self) -> None:
         self.pool: asyncpg.Pool | None = None
         self.lock = asyncio.Lock()
+        self.tool_events = _ToolEventBatcher(*_tool_event_batch_config())
 
 
 _loop_refs: list[weakref.ReferenceType[asyncio.AbstractEventLoop]] = []
@@ -85,6 +248,11 @@ def _prune_closed_loops_locked() -> None:
             continue
         state = getattr(loop, _LOOP_STATE_ATTR, None)
         if state is not None:
+            if state.tool_events.queue:
+                logger.warning(
+                    "metrics: dropping %d unflushed tool_events from a closed loop",
+                    len(state.tool_events.queue),
+                )
             _terminate_pool(state.pool)
             state.pool = None
             with contextlib.suppress(AttributeError):
@@ -221,15 +389,14 @@ async def record_tool_event(
     status: str,
     latency_ms: int,
 ) -> None:
+    # This buffer only ever holds the tool_events audit row. Bookings, identity,
+    # and handoff writes are never queued here: they have already completed
+    # synchronously before telemetry is recorded.
     pool = await _get_pool()
     if pool is None:
         return
     try:
-        await pool.execute(
-            """
-            INSERT INTO tool_events (call_id, tool_name, args, result, status, latency_ms)
-            VALUES ($1,$2,$3::jsonb,$4::jsonb,$5,$6)
-            """,
+        row = (
             call_id,
             tool_name,
             json.dumps(args, default=str),
@@ -237,8 +404,45 @@ async def record_tool_event(
             status,
             latency_ms,
         )
-    except Exception as exc:  # noqa: BLE001
+    except (TypeError, ValueError) as exc:  # noqa: BLE001 - fail open
+        logger.warning("record_tool_event serialization failed: %s", exc)
+        return
+    try:
+        await _current_loop_state().tool_events.enqueue(row)
+    except Exception as exc:  # noqa: BLE001 - fail open
         logger.warning("record_tool_event failed: %s", exc)
+
+
+async def flush_tool_events() -> int:
+    """Flush buffered tool_events for the current event loop.
+
+    Called on call end (`finish_call`) and by the MCP server's shutdown
+    lifespan. Returns the number of rows written.
+    """
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return 0
+    state = getattr(loop, _LOOP_STATE_ATTR, None)
+    if state is None:
+        return 0
+    try:
+        return await state.tool_events.flush()
+    except Exception as exc:  # noqa: BLE001 - fail open
+        logger.warning("flush_tool_events failed: %s", exc)
+        return 0
+
+
+def tool_event_batch_stats() -> ToolEventBatchStats:
+    """Current batcher counters for logging and health checks."""
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return ToolEventBatchStats(queued=0, flushed=0, dropped=0, batches=0)
+    state = getattr(loop, _LOOP_STATE_ATTR, None)
+    if state is None:
+        return ToolEventBatchStats(queued=0, flushed=0, dropped=0, batches=0)
+    return state.tool_events.stats()
 
 
 async def mark_resolved(call_id: str) -> None:
@@ -269,6 +473,12 @@ async def _update_call(call_id: str, outcome: str) -> None:
 
 
 async def finish_call(call_id: str, usage: CallUsage | None = None) -> None:
+    # Flush before the calls row is finalized so a slow database still gets one
+    # best-effort drain at the end of the call.
+    stats = tool_event_batch_stats()
+    if stats.queued or stats.dropped or stats.failures:
+        logger.info("tool_events before call end: %s", stats)
+    await flush_tool_events()
     pool = await _get_pool()
     if pool is None:
         return

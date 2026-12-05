@@ -25,8 +25,11 @@ Optional environment:
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import importlib
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -45,6 +48,7 @@ psycopg = pytest.importorskip("psycopg", reason="psycopg is required for the rea
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND = REPO_ROOT / "Backend"
 CONFIRMATION_SECRET = "e2e-confirmation-secret"
+E2E_JWT_SECRET = "e2e-only-secret-key-not-for-production"
 CALLER = {"name": "Asha Rao", "dob": "1987-04-12"}
 OTHER = {"name": "Rohan Mehta", "dob": "1992-11-03"}
 
@@ -220,7 +224,7 @@ def _backend_env(db_url: str) -> dict[str, str]:
             "ENVIRONMENT": "test",
             "RATE_LIMIT_ENABLED": "false",
             "CONFIRMATION_SECRET": CONFIRMATION_SECRET,
-            "JWT_SECRET_KEY": "e2e-only-secret-key-not-for-production",
+            "JWT_SECRET_KEY": E2E_JWT_SECRET,
             "AGENT_IDENTITY_TTL_SECONDS": "900",
             "PYTHONPATH": str(BACKEND),
         }
@@ -432,6 +436,25 @@ def _query_one(backend: RealBackend, sql: str, params: tuple = ()) -> tuple | No
     with psycopg.connect(backend.db_dsn, connect_timeout=5) as conn:
         row = conn.execute(sql, params).fetchone()
     return row
+
+def _seed_email_verification(backend: RealBackend, email: str, token: str) -> None:
+    """Create a verified-email row without sending a Brevo message."""
+    digest = hmac.new(E2E_JWT_SECRET.encode(), token.encode(), hashlib.sha256).hexdigest()
+    with psycopg.connect(backend.db_dsn, connect_timeout=5) as conn:
+        conn.execute(
+            """
+            INSERT INTO email_verifications
+                (email, otp_hash, expires_at, resend_after, attempts,
+                 verified_token_hash, verified_expires_at)
+            VALUES (%s, '', now() + interval '5 minutes', now(), 0, %s,
+                    now() + interval '15 minutes')
+            ON CONFLICT (email) DO UPDATE SET
+                verified_token_hash = EXCLUDED.verified_token_hash,
+                verified_expires_at = EXCLUDED.verified_expires_at
+            """,
+            (email, digest),
+        )
+        conn.commit()
 
 
 # ── Tests ──────────────────────────────────────────────────────────
@@ -903,6 +926,8 @@ async def test_auth_registered_patient_anonymous_dob_does_not_onboard(
     phone = _phone()
     email = f"legacy-{uuid.uuid4().hex[:8]}@example.invalid"
     name = "Auth Patient"
+    verification_token = secrets.token_urlsafe(32)
+    _seed_email_verification(backend, email, verification_token)
     registered = httpx.post(
         f"{backend.root_url}/api/auth/register",
         json={
@@ -910,6 +935,7 @@ async def test_auth_registered_patient_anonymous_dob_does_not_onboard(
             "email": email,
             "phone": phone,
             "password": "StrongPass123",
+            "verification_token": verification_token,
         },
         timeout=10,
     )

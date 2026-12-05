@@ -196,7 +196,16 @@ Copy `.env.example` → `.env` (git-ignored):
 - `DIRECT_DATABASE_URL` (optional direct Neon URL for Alembic)
 - `CLINIC_TIMEZONE` (default `Asia/Kolkata`)
 - `CORS_ORIGINS` (comma-separated browser origins; wildcard `*` rejected when credentials enabled)
-- `RATE_LIMIT_ENABLED`, `RATE_LIMIT_PER_MINUTE`
+- `RATE_LIMIT_ENABLED` (master switch; default `true`)
+- `RATE_LIMIT_AUTH_PER_MINUTE` / `RATE_LIMIT_AUTH_BURST` (default `5` / `10`)
+- `RATE_LIMIT_AGENT_PER_MINUTE` / `RATE_LIMIT_AGENT_BURST` (default `60` / `60`, keyed by `X-Call-Id`)
+- `RATE_LIMIT_AGENT_IP_PER_MINUTE` / `RATE_LIMIT_AGENT_IP_BURST` (default `120` / `120`)
+- `RATE_LIMIT_STAFF_PER_MINUTE` / `RATE_LIMIT_STAFF_BURST` (default `120` / `120`, keyed by JWT `sub`)
+- `RATE_LIMIT_PUBLIC_PER_MINUTE` / `RATE_LIMIT_PUBLIC_BURST` (default `60` / `60`)
+- `RATE_LIMIT_PER_MINUTE` (legacy generic limiter; unused by routes)
+- `CACHE_ENABLED` (default `true`), `CACHE_TTL_BUSINESS_SECONDS` (`300`),
+  `CACHE_TTL_AVAILABILITY_SECONDS` (`10`), `CACHE_TTL_ANALYTICS_SECONDS` (`30`),
+  `CACHE_MAX_ENTRIES` (`2048`)
 - `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (for `bootstrap-admin` CLI)
 - `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, `DB_POOL_RECYCLE`
@@ -243,7 +252,10 @@ Import `Backend/postman/AI_Dental_Clinic_Receptionist.postman_collection.json` a
 
 ## 12. Known limitations (MVP)
 - No refresh tokens, token revocation/logout blocklist, or password-reset flow.
-- In-memory sliding-window rate limiting is single-process only (not distributed across workers/instances).
+- In-memory token-bucket rate limiting and the response cache are single-process
+  only. They are exact because one uvicorn process is deployed; do not scale the
+  backend horizontally without a shared limiter/cache (see
+  [resilience](../docs/RESILIENCE.md)).
 - `init_db()` still executes on FastAPI startup alongside Alembic migrations.
 - No endpoints yet for `COMPLETED` / `NO_SHOW` transitions, doctor schedule editing, or listing a patient's appointments.
 - Audit logs do not enforce cryptographic immutability.
@@ -257,6 +269,57 @@ Import `Backend/postman/AI_Dental_Clinic_Receptionist.postman_collection.json` a
   perform a new operation. Cancelling an already-cancelled appointment with a fresh
   confirmation returns its final state without another audit row.
 
+## 13. Resilience and operations
+
+The backend is deployed as **one uvicorn process**. That is a deliberate
+constraint: the shared token bucket in `app/core/security.py` and the TTL
+response cache in `app/core/cache.py` are process-local, so their accounting is
+exact without Redis or a broker. The full decision record is
+[`../docs/RESILIENCE.md`](../docs/RESILIENCE.md).
+
+### Rate limits
+
+| Surface | Key | Sustained | Burst |
+| --- | --- | ---: | ---: |
+| Auth login/register (+ OTP resend) | IP (OTP also IP+email, 3/min) | 5/min | 10 |
+| `/api/agent/*` | `X-Call-Id` | 60/min | 60 |
+| `/api/agent/*` ceiling | IP | 120/min | 120 |
+| Staff/admin/calls/handoffs/livekit token | JWT `sub` | 120/min | 120 |
+| Public discovery reads and `POST /api/patients` / `POST /api/appointments` | IP | 60/min | 60 |
+
+Rejections return `429`, the standard error envelope, and `Retry-After` (also
+`details.retry_after_seconds`). `RATE_LIMIT_ENABLED=false` disables every
+policy for local benchmarking. `X-Forwarded-For` is intentionally not trusted;
+put a trusted proxy in front only after adding explicit proxy configuration.
+
+### Cache policy
+
+`app/core/cache.py` stores serialized response payloads (never ORM objects) in
+an LRU/TTL cache. `Cache-Control` is applied by middleware in `app/main.py`.
+
+| Path | TTL | Invalidation |
+| --- | ---: | --- |
+| `/api/clinic`, `/api/services*`, `/api/dentists*`, `/api/agent/business`, `/api/agent/services` | 300 s | TTL only |
+| `/api/availability`, `/api/agent/availability` | 10 s | `invalidate_availability()` after every committed booking, reschedule, or cancellation |
+| `/api/analytics/summary` | 30 s | TTL only |
+| Auth, patients, appointments, handoffs, calls, LiveKit tokens | — | `no-store` |
+
+`GET /api/health` includes operational counters under `resilience`:
+`cache.{hits,misses,entries,evictions,expired,hit_rate,generation}` and
+`rate_limiter.{allowed,rejected,tracked_keys}`. It exposes no request or
+patient data.
+
+### Verification
+
+```bash
+cd Backend
+python -m pytest tests/test_rate_limiting.py tests/test_cache.py --noconftest -q
+```
+
+The concurrent benchmark is
+`services/agent/tests/resilience/load_test.py`; it asserts no `5xx`, a
+`Retry-After` on every `429`, and no transport errors, and writes JSON/Markdown
+reports under `services/agent/tests/resilience/results/`.
 
 ## Registration email delivery (Brevo)
 

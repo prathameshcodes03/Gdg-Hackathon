@@ -150,7 +150,10 @@ def test_upgrade_from_existing_0006_preserves_grants_and_existing_otp_tables():
             with engine.connect() as connection:
                 assert connection.execute(text("SELECT count(*) FROM confirmation_grants WHERE confirmation_id='preserve-grant'")).scalar_one() == 1
                 assert connection.execute(text("SELECT count(*) FROM email_verifications WHERE email='preserve-otp@example.invalid' AND attempts=2")).scalar_one() == 1
-                assert connection.execute(text("SELECT count(*) FROM avatar_upload_challenges WHERE token_hash=:token_hash")).scalar_one() == 1
+                assert connection.execute(
+                    text("SELECT count(*) FROM avatar_upload_challenges WHERE token_hash=:token_hash"),
+                    {"token_hash": "c" * 64},
+                ).scalar_one() == 1
                 assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008_profile_imagekit"
         finally:
             engine.dispose()

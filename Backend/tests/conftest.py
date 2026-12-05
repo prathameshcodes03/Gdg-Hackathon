@@ -14,6 +14,9 @@ import pytest
 
 # ---- configure before importing app ----
 os.environ["RATE_LIMIT_ENABLED"] = "false"
+# Response caching is exercised by its own unit tests; integration tests use a
+# fresh PostgreSQL schema per test and must not share cached payloads.
+os.environ["CACHE_ENABLED"] = "false"
 
 _TEST_URL = os.environ.get("TEST_DATABASE_URL")
 if not _TEST_URL:

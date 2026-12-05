@@ -11,7 +11,7 @@ mapping table.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,7 +24,7 @@ from app.core.exceptions import (
     NotFoundError,
     ValidationError,
 )
-from app.core.security import RateLimiter, enforce_rate_limit
+from app.core.security import enforce_staff_rate_limit
 from app.models.handoff_ticket import (
     STATUS_CLAIMED,
     STATUS_CLOSED,
@@ -40,6 +40,7 @@ from app.schemas.handoff import (
     HandoffStatusUpdate,
     HandoffTicketOut,
 )
+from app.services.handoff_service import get_or_create_active_ticket
 from app.services.livekit_service import (
     caller_room_prefix,
     mint_room_token,
@@ -49,7 +50,6 @@ from app.services.livekit_service import (
 )
 
 router = APIRouter(prefix="/api/handoffs", tags=["Human handoffs"])
-_limiter = RateLimiter()
 _STATUSES = {STATUS_OPEN, STATUS_CLAIMED, STATUS_CLOSED}
 _STAFF = ("DOCTOR", "ADMIN")
 
@@ -74,7 +74,11 @@ def _get_ticket(db: Session, ticket_id: int) -> HandoffTicket:
     return ticket
 
 
-@router.get("", response_model=HandoffListResponse)
+@router.get(
+    "",
+    response_model=HandoffListResponse,
+    dependencies=[Depends(enforce_staff_rate_limit)],
+)
 def list_handoffs(
     status_filter: str | None = Query(default=None, alias="status"),
     include_closed: bool = Query(default=False),
@@ -100,11 +104,13 @@ def list_handoffs(
 
 
 @router.post(
-    "", response_model=HandoffTicketOut, status_code=status.HTTP_201_CREATED
+    "",
+    response_model=HandoffTicketOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_staff_rate_limit)],
 )
 def create_handoff(
     body: HandoffCreateRequest,
-    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> HandoffTicketOut:
@@ -115,39 +121,36 @@ def create_handoff(
     caller's own namespace, so a ticket can never expose another caller's room
     to staff.
     """
-    enforce_rate_limit(request, _limiter)
     call_id = validate_room_name(body.call_id)
     if not call_id.startswith(caller_room_prefix(user.id)):
         raise ForbiddenError("You cannot request a handoff for another caller's room.")
-    existing = db.scalars(
-        select(HandoffTicket)
-        .where(
-            HandoffTicket.call_id == call_id,
-            HandoffTicket.status.in_([STATUS_OPEN, STATUS_CLAIMED]),
-        )
-        .order_by(HandoffTicket.created_at.desc())
-        .limit(1)
-    ).first()
-    if existing is not None:
-        return _serialize(existing)
 
-    if body.reason not in HANDOFF_REASONS:
-        raise ValidationError(
-            "reason must be one of: " + ", ".join(sorted(HANDOFF_REASONS))
+    def build_ticket() -> HandoffTicket:
+        # Preserve the existing contract: an invalid reason is rejected only
+        # when a new ticket would be created; a retry for an active ticket
+        # returns that ticket unchanged.
+        if body.reason not in HANDOFF_REASONS:
+            raise ValidationError(
+                "reason must be one of: " + ", ".join(sorted(HANDOFF_REASONS))
+            )
+        return HandoffTicket(
+            call_id=call_id,
+            reason=body.reason,
+            summary=body.summary,
+            status=STATUS_OPEN,
         )
-    ticket = HandoffTicket(
-        call_id=call_id,
-        reason=body.reason,
-        summary=body.summary,
-        status=STATUS_OPEN,
+
+    ticket, _created = get_or_create_active_ticket(
+        db, call_id=call_id, build_ticket=build_ticket
     )
-    db.add(ticket)
-    db.commit()
-    db.refresh(ticket)
     return _serialize(ticket)
 
 
-@router.get("/{ticket_id}", response_model=HandoffTicketOut)
+@router.get(
+    "/{ticket_id}",
+    response_model=HandoffTicketOut,
+    dependencies=[Depends(enforce_staff_rate_limit)],
+)
 def get_handoff(
     ticket_id: int,
     db: Session = Depends(get_db),
@@ -156,7 +159,11 @@ def get_handoff(
     return _serialize(_get_ticket(db, ticket_id))
 
 
-@router.patch("/{ticket_id}", response_model=HandoffTicketOut)
+@router.patch(
+    "/{ticket_id}",
+    response_model=HandoffTicketOut,
+    dependencies=[Depends(enforce_staff_rate_limit)],
+)
 def update_handoff(
     ticket_id: int,
     body: HandoffStatusUpdate,
@@ -170,10 +177,13 @@ def update_handoff(
     return _serialize(ticket)
 
 
-@router.post("/{ticket_id}/join", response_model=HandoffJoinResponse)
+@router.post(
+    "/{ticket_id}/join",
+    response_model=HandoffJoinResponse,
+    dependencies=[Depends(enforce_staff_rate_limit)],
+)
 async def join_handoff(
     ticket_id: int,
-    request: Request,
     db: Session = Depends(get_db),
     staff: User = Depends(require_role(*_STAFF)),
 ) -> HandoffJoinResponse:
@@ -183,7 +193,6 @@ async def join_handoff(
     untouched and the response is a conflict: staff see a fallback message with
     the ticket context instead of being dropped into an empty room.
     """
-    enforce_rate_limit(request, _limiter)
     ticket = _get_ticket(db, ticket_id)
     if ticket.status == STATUS_CLOSED:
         raise ConflictError("This handoff ticket is already closed.")

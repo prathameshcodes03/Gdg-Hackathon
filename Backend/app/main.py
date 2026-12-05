@@ -28,6 +28,7 @@ from app.api import (
     profile,
     services,
 )
+from app.core.cache import cache_control_for_path, response_cache
 from app.core.config import get_settings
 from app.core.database import init_db
 from app.core.exceptions import (
@@ -64,8 +65,32 @@ def create_app() -> FastAPI:
             allow_origins=cors_origins,
             allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type", "X-Patient-Token"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "X-Patient-Token",
+                "X-Call-Id",
+                "X-Verification-Token",
+                "X-Confirmation-Ref",
+            ],
+            # Browsers only expose safelisted response headers to JS. The UI
+            # reads Retry-After to back off after a 429.
+            expose_headers=["Retry-After"],
         )
+
+    response_cache.configure(max_entries=settings.cache_max_entries)
+
+    @app.middleware("http")
+    async def cache_control_middleware(request, call_next):
+        response = await call_next(request)
+        if response.status_code >= 400:
+            # Never let a browser/proxy cache an error (especially a 429).
+            value = "no-store"
+        else:
+            value = cache_control_for_path(request.method, request.url.path)
+        if value and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = value
+        return response
 
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)

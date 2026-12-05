@@ -161,6 +161,13 @@ class Settings(BaseSettings):
     call_retention_days: int = 7
     recordings_dir: str = "./recordings"
     log_level: str = "INFO"
+    # Tool-event telemetry is batched to keep the audit trail off the live-call
+    # hot path. Rows are written at `tool_event_batch_size` or every
+    # `tool_event_flush_interval_ms`, whichever comes first; the buffer bound
+    # stops a slow database from growing memory without limit (oldest dropped).
+    tool_event_batch_size: int = 20
+    tool_event_flush_interval_ms: int = 500
+    tool_event_buffer_max: int = 200
 
     def __init__(self, **values: object) -> None:
         # Explicit constructor values win over everything and are also the way

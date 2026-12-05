@@ -1,0 +1,280 @@
+{
+  "generated_at": "2026-12-05T15:38:26.441707+00:00",
+  "config": {
+    "base_url": "http://127.0.0.1:8000",
+    "concurrency": 20,
+    "duration_seconds": 20.0,
+    "token_supplied": false,
+    "agent_log": null,
+    "timeout_seconds": 10.0,
+    "service_id": "1",
+    "service_id_source": "/api/services",
+    "health_path": "/api/health",
+    "python": "3.13.7",
+    "httpx": "0.29.0"
+  },
+  "summary": {
+    "requests": 6124,
+    "measured_seconds": 22.886,
+    "throughput_rps": 267.6,
+    "status_counts": {
+      "200": 154,
+      "401": 4,
+      "429": 5966
+    },
+    "five_xx": 0,
+    "four_29": 5966,
+    "retry_after_429": 5966,
+    "missing_retry_after": 0,
+    "transport_errors": 0,
+    "p50_ms": 24.02,
+    "p95_ms": 162.59,
+    "p99_ms": 596.86
+  },
+  "endpoints": [
+    {
+      "key": "clinic",
+      "method": "GET",
+      "path": "/api/clinic",
+      "params": {},
+      "requests": 1531,
+      "status_counts": {
+        "200": 35,
+        "429": 1496
+      },
+      "status_summary": "200: 35, 429: 1496",
+      "p50_ms": 21.67,
+      "p95_ms": 136.78,
+      "transport_errors": 0,
+      "error_samples": [],
+      "retry_after_429": 1496,
+      "missing_retry_after": 0,
+      "five_xx_samples": []
+    },
+    {
+      "key": "services",
+      "method": "GET",
+      "path": "/api/services",
+      "params": {},
+      "requests": 1532,
+      "status_counts": {
+        "200": 39,
+        "429": 1493
+      },
+      "status_summary": "200: 39, 429: 1493",
+      "p50_ms": 23.29,
+      "p95_ms": 150.51,
+      "transport_errors": 0,
+      "error_samples": [],
+      "retry_after_429": 1493,
+      "missing_retry_after": 0,
+      "five_xx_samples": []
+    },
+    {
+      "key": "availability",
+      "method": "GET",
+      "path": "/api/agent/availability",
+      "params": {
+        "service_id": "1",
+        "date_from": "2026-12-05",
+        "date_to": "2026-12-12"
+      },
+      "requests": 1533,
+      "status_counts": {
+        "200": 80,
+        "429": 1453
+      },
+      "status_summary": "200: 80, 429: 1453",
+      "p50_ms": 27.01,
+      "p95_ms": 311.59,
+      "transport_errors": 0,
+      "error_samples": [],
+      "retry_after_429": 1453,
+      "missing_retry_after": 0,
+      "five_xx_samples": []
+    },
+    {
+      "key": "login",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "params": {},
+      "requests": 1528,
+      "status_counts": {
+        "401": 4,
+        "429": 1524
+      },
+      "status_summary": "401: 4, 429: 1524",
+      "p50_ms": 24.92,
+      "p95_ms": 147.55,
+      "transport_errors": 0,
+      "error_samples": [],
+      "retry_after_429": 1524,
+      "missing_retry_after": 0,
+      "five_xx_samples": []
+    }
+  ],
+  "skipped_endpoints": [
+    "GET analytics: skipped because no --token / LOAD_TEST_TOKEN was supplied"
+  ],
+  "resilience": {
+    "source": "/api/health resilience block",
+    "normalized": {
+      "cache_hits": 139.0,
+      "cache_misses": 15.0,
+      "limiter_rejections": 5966.0
+    },
+    "analytics_samples": 0,
+    "analytics_blocks": 0,
+    "analytics_errors": 0,
+    "analytics_last": {},
+    "analytics_delta": {},
+    "health": {
+      "path": "/api/health",
+      "before": {
+        "cache.hits": 17,
+        "cache.misses": 14,
+        "cache.entries": 3,
+        "cache.evictions": 0,
+        "cache.expired": 0,
+        "cache.hit_rate": 0.548,
+        "cache.generation": 0,
+        "rate_limiter.allowed": 55,
+        "rate_limiter.rejected": 0,
+        "rate_limiter.tracked_keys": 4,
+        "cache_hits": 17,
+        "cache_misses": 14,
+        "rejected_requests": 0
+      },
+      "after": {
+        "cache.hits": 156,
+        "cache.misses": 29,
+        "cache.entries": 3,
+        "cache.evictions": 0,
+        "cache.expired": 2,
+        "cache.hit_rate": 0.843,
+        "cache.generation": 0,
+        "rate_limiter.allowed": 374,
+        "rate_limiter.rejected": 5966,
+        "rate_limiter.tracked_keys": 4,
+        "cache_hits": 156,
+        "cache_misses": 29,
+        "rejected_requests": 5966
+      },
+      "delta": {
+        "cache.hits": 139,
+        "cache.misses": 15,
+        "cache.entries": 0,
+        "cache.evictions": 0,
+        "cache.expired": 2,
+        "rate_limiter.allowed": 319,
+        "rate_limiter.rejected": 5966,
+        "rate_limiter.tracked_keys": 0,
+        "cache_hits": 139,
+        "cache_misses": 15,
+        "rejected_requests": 5966
+      },
+      "error": null
+    },
+    "headers": {
+      "cache-control": {
+        "count": 6124,
+        "first": "private, max-age=300",
+        "last": "private, max-age=10",
+        "values": [
+          {
+            "value": "no-store",
+            "count": 5970
+          },
+          {
+            "value": "private, max-age=10",
+            "count": 80
+          },
+          {
+            "value": "private, max-age=300",
+            "count": 74
+          }
+        ]
+      },
+      "retry-after": {
+        "count": 5966,
+        "first": "9",
+        "last": "1",
+        "values": [
+          {
+            "value": "1",
+            "count": 4575
+          },
+          {
+            "value": "3",
+            "count": 228
+          },
+          {
+            "value": "2",
+            "count": 199
+          },
+          {
+            "value": "4",
+            "count": 191
+          },
+          {
+            "value": "5",
+            "count": 170
+          },
+          {
+            "value": "10",
+            "count": 98
+          },
+          {
+            "value": "9",
+            "count": 95
+          },
+          {
+            "value": "12",
+            "count": 95
+          },
+          {
+            "value": "11",
+            "count": 95
+          },
+          {
+            "value": "6",
+            "count": 91
+          }
+        ]
+      }
+    }
+  },
+  "agent_telemetry": {
+    "provided": false,
+    "available": false
+  },
+  "assertions": [
+    {
+      "name": "no_5xx",
+      "passed": true,
+      "detail": "0 5xx response(s)"
+    },
+    {
+      "name": "retry_after_on_429",
+      "passed": true,
+      "detail": "5966 429(s) with Retry-After, 0 without"
+    },
+    {
+      "name": "no_transport_errors",
+      "passed": true,
+      "detail": "0 connection/timeout error(s)"
+    }
+  ],
+  "warnings": [
+    "No staff token was supplied, so /api/analytics/summary was not called."
+  ],
+  "passed": true,
+  "assumptions": [
+    "Availability query parameters come from /openapi.json; required parameters are filled with a discovered service id and today's date (the benchmark host's local date, matching the clinic timezone in the normal deployment).",
+    "The only mutating request is a deliberately invalid login; no clinic records are created or changed.",
+    "A resilience block is read from /api/analytics/summary when the staff token is accepted; otherwise resilience-related headers are reported.",
+    "The backend's /api/health resilience block is snapshotted before and after the measured run, and its delta is reported as an additional source for cache hits/misses and limiter rejections.",
+    "429 Retry-After presence is checked on every 429, regardless of endpoint.",
+    "Availability request: GET /api/agent/availability with {\"date_from\": \"2026-12-05\", \"date_to\": \"2026-12-12\", \"service_id\": \"1\"}."
+  ]
+}

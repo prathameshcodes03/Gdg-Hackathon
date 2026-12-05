@@ -18,6 +18,7 @@ import { ConnectionStatus } from "../components/voice/ConnectionStatus";
 import { Transcript } from "../components/voice/Transcript";
 import { HandoffDetail } from "../components/staff/HandoffDetail";
 import { HandoffList } from "../components/staff/HandoffList";
+import usePolling from "../hooks/usePolling";
 import { mergeTranscriptionTurns, useLiveKitRoom } from "../lib/livekit";
 
 const POLL_MS = 6000;
@@ -28,11 +29,28 @@ function clockTime() {
 
 export default function Handoffs() {
   const { add } = useToast();
-  const [handoffs, setHandoffs] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
+
+  const fetchHandoffs = useCallback(async (signal) => {
+    const data = await get(ENDPOINTS.handoffs, { signal });
+    return Array.isArray(data?.handoffs) ? data.handoffs : [];
+  }, []);
+
+  const {
+    data: handoffData,
+    error: handoffsError,
+    loading,
+    refreshing,
+    retrying,
+    refresh: refreshHandoffs,
+  } = usePolling(fetchHandoffs, { intervalMs: POLL_MS });
+
+  const handoffs = handoffData ?? [];
+  const error = handoffsError
+    ? handoffsError.status === 401 || handoffsError.status === 403
+      ? "Your session cannot read the handoff queue. Sign in as a doctor or admin."
+      : handoffsError.message || "Could not load the handoff queue."
+    : "";
 
   const [joined, setJoined] = useState(null);
   const [turns, setTurns] = useState([]);
@@ -83,35 +101,14 @@ export default function Handoffs() {
   const connected = connectionState === "connected";
   const reconnecting = connectionState === "reconnecting";
 
-  const loadHandoffs = useCallback(async ({ quiet = false } = {}) => {
-    if (!quiet) setLoading(true);
-    setRefreshing(true);
-    try {
-      const data = await get(ENDPOINTS.handoffs);
-      const list = Array.isArray(data?.handoffs) ? data.handoffs : [];
-      setHandoffs(list);
-      setError("");
-      setSelected((prev) => {
-        if (!prev) return null;
-        return list.find((ticket) => ticket.id === prev.id) || null;
-      });
-    } catch (err) {
-      if (err?.status === 401 || err?.status === 403) {
-        setError("Your session cannot read the handoff queue. Sign in as a doctor or admin.");
-      } else {
-        setError(err?.message || "Could not load the handoff queue.");
-      }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
+  // Keep the selected ticket in sync with the freshly polled queue.
   useEffect(() => {
-    loadHandoffs();
-    const timer = setInterval(() => loadHandoffs({ quiet: true }), POLL_MS);
-    return () => clearInterval(timer);
-  }, [loadHandoffs]);
+    if (!handoffData) return;
+    setSelected((prev) => {
+      if (!prev) return null;
+      return handoffData.find((ticket) => ticket.id === prev.id) || null;
+    });
+  }, [handoffData]);
 
   const handleJoin = async (handoff) => {
     if (!handoff?.id) return;
@@ -146,7 +143,7 @@ export default function Handoffs() {
         variant: "success",
         duration: 4000,
       });
-      loadHandoffs({ quiet: true });
+      refreshHandoffs({ quiet: true });
     } catch (err) {
       setJoinError(err?.message || "Could not join this call.");
       await disconnect();
@@ -187,7 +184,7 @@ export default function Handoffs() {
     joinedRef.current = null;
     setTurns([]);
     setJoinError("");
-    loadHandoffs({ quiet: true });
+    refreshHandoffs({ quiet: true });
   };
 
   const handleClose = async () => {
@@ -203,7 +200,7 @@ export default function Handoffs() {
       });
       await handleLeave();
       setSelected(null);
-      loadHandoffs();
+      refreshHandoffs();
     } catch (err) {
       add({
         title: "Could not close handoff",
@@ -226,16 +223,21 @@ export default function Handoffs() {
             Patients requesting live assistance from clinic receptionists or doctors.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusChip variant={joined ? "confirmed" : "pending"}>
             {joined ? "Staff connected" : "Live queue"}
           </StatusChip>
+          {retrying && (
+            <StatusChip variant="pending" size="small" role="status">
+              Retrying…
+            </StatusChip>
+          )}
           <Button
             type="button"
             variant="secondary"
             size="sm"
             loading={refreshing}
-            onClick={() => loadHandoffs()}
+            onClick={() => refreshHandoffs()}
           >
             <RefreshCw size={14} />
             Refresh

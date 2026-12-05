@@ -1,0 +1,419 @@
+{
+  "generated_at": "2026-12-05T15:53:38.780438+00:00",
+  "agent_name": "dentora-distribution-71967c90",
+  "backend_base_url": "http://127.0.0.1:57747",
+  "caller_audio_source": "cached",
+  "workers": [
+    {
+      "worker_id": "worker-0",
+      "pid": 8532,
+      "registered": true,
+      "rooms": [
+        "dist-50d0a012-b"
+      ],
+      "log_path": "C:\\Users\\Sahil\\Documents\\Gdg-Hackathon\\services\\agent\\tests\\resilience\\results\\worker_distribution_worker-0.log",
+      "telemetry": {
+        "provided": true,
+        "available": true,
+        "path": "C:\\Users\\Sahil\\Documents\\Gdg-Hackathon\\services\\agent\\tests\\resilience\\results\\worker_distribution_worker-0.log",
+        "line_count": 2,
+        "sample_lines": [
+          "[worker-0]                              ToolEventBatchStats(queued=0,",
+          "[worker-0]                              flushed=0, dropped=0, batches=0,"
+        ],
+        "fields": {
+          "queued": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "flushed": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "dropped": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "batches": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          }
+        },
+        "summary": {
+          "max_queue": 0.0,
+          "flushed": 0.0,
+          "dropped": 0.0
+        }
+      },
+      "agent_worker_id": "worker-0"
+    },
+    {
+      "worker_id": "worker-1",
+      "pid": 37752,
+      "registered": true,
+      "rooms": [
+        "dist-50d0a012-a"
+      ],
+      "log_path": "C:\\Users\\Sahil\\Documents\\Gdg-Hackathon\\services\\agent\\tests\\resilience\\results\\worker_distribution_worker-1.log",
+      "telemetry": {
+        "provided": true,
+        "available": true,
+        "path": "C:\\Users\\Sahil\\Documents\\Gdg-Hackathon\\services\\agent\\tests\\resilience\\results\\worker_distribution_worker-1.log",
+        "line_count": 2,
+        "sample_lines": [
+          "[worker-1]                              ToolEventBatchStats(queued=0,",
+          "[worker-1]                              flushed=0, dropped=0, batches=0,"
+        ],
+        "fields": {
+          "queued": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "flushed": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "dropped": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "batches": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          }
+        },
+        "summary": {
+          "max_queue": 0.0,
+          "flushed": 0.0,
+          "dropped": 0.0
+        }
+      },
+      "agent_worker_id": "worker-1"
+    }
+  ],
+  "calls": [
+    {
+      "label": "call-a",
+      "room": "dist-50d0a012-a",
+      "caller_identity": "synthetic-caller-002d0ad5",
+      "started_at": "2026-12-05T15:52:08.035996+00:00",
+      "connected": true,
+      "greeting": true,
+      "grounded_hours": true,
+      "mentions_saturday": true,
+      "turns": [
+        {
+          "line": "hours_sat",
+          "reply": "We close at six in the evening on Saturdays, and we open at nine. Is there anything else I can help you with?",
+          "reply_round_trip_ms": 19098.8
+        }
+      ],
+      "reply": "We close at six in the evening on Saturdays, and we open at nine. Is there anything else I can help you with?",
+      "error": "",
+      "outcome": "answered",
+      "greeting_ms": 34926.5,
+      "agent_texts": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "We close at six in the evening on Saturdays, and we open at nine. Is there anything else I can help you with?"
+      ],
+      "caller_texts": [
+        "Hello, can you tell me what time you close on Saturday?"
+      ],
+      "total_ms": 54032.0,
+      "finished_at": "2026-12-05T15:53:02.068107+00:00",
+      "worker_id": "worker-1",
+      "worker_pid": 37752,
+      "db": {
+        "ended_at": "2026-12-05T15:53:30.277269+00:00",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 0.8858,
+        "stt_audio_ms": 50050,
+        "tts_chars": 222
+      },
+      "db_turns": [
+        {
+          "call_id": "dist-50d0a012-a",
+          "role": "agent",
+          "e2e_latency_ms": null,
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "llm_total_ms": null,
+          "tts_ttfb_ms": 190
+        },
+        {
+          "call_id": "dist-50d0a012-a",
+          "role": "user",
+          "e2e_latency_ms": null,
+          "stt_final_ms": 545,
+          "llm_ttft_ms": null,
+          "llm_total_ms": null,
+          "tts_ttfb_ms": null
+        },
+        {
+          "call_id": "dist-50d0a012-a",
+          "role": "agent",
+          "e2e_latency_ms": 1594,
+          "stt_final_ms": null,
+          "llm_ttft_ms": 290,
+          "llm_total_ms": null,
+          "tts_ttfb_ms": 105
+        }
+      ]
+    },
+    {
+      "label": "call-b",
+      "room": "dist-50d0a012-b",
+      "caller_identity": "synthetic-caller-63e00259",
+      "started_at": "2026-12-05T15:52:08.219981+00:00",
+      "connected": true,
+      "greeting": true,
+      "grounded_hours": true,
+      "mentions_saturday": true,
+      "turns": [
+        {
+          "line": "hours_sat",
+          "reply": "We close at six in the evening on Saturdays, so at 6 PM. Is there anything else I can help you with?",
+          "reply_round_trip_ms": 19384.1
+        }
+      ],
+      "reply": "We close at six in the evening on Saturdays, so at 6 PM. Is there anything else I can help you with?",
+      "error": "",
+      "outcome": "answered",
+      "greeting_ms": 32022.2,
+      "agent_texts": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "We close at six in the evening on Saturdays, so at 6 PM. Is there anything else I can help you with?"
+      ],
+      "caller_texts": [
+        "Hello, can you tell me what time you close on Saturday?"
+      ],
+      "total_ms": 51417.4,
+      "finished_at": "2026-12-05T15:52:59.637467+00:00",
+      "worker_id": "worker-0",
+      "worker_pid": 8532,
+      "db": {
+        "ended_at": "2026-12-05T15:53:23.715337+00:00",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 0.8376,
+        "stt_audio_ms": 46350,
+        "tts_chars": 213
+      },
+      "db_turns": [
+        {
+          "call_id": "dist-50d0a012-b",
+          "role": "agent",
+          "e2e_latency_ms": null,
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "llm_total_ms": null,
+          "tts_ttfb_ms": 199
+        },
+        {
+          "call_id": "dist-50d0a012-b",
+          "role": "user",
+          "e2e_latency_ms": null,
+          "stt_final_ms": 557,
+          "llm_ttft_ms": null,
+          "llm_total_ms": null,
+          "tts_ttfb_ms": null
+        },
+        {
+          "call_id": "dist-50d0a012-b",
+          "role": "agent",
+          "e2e_latency_ms": 2492,
+          "stt_final_ms": null,
+          "llm_ttft_ms": 137,
+          "llm_total_ms": null,
+          "tts_ttfb_ms": 117
+        }
+      ]
+    }
+  ],
+  "distribution": {
+    "concurrent_rooms": [
+      "dist-50d0a012-a",
+      "dist-50d0a012-b"
+    ],
+    "concurrent_workers": [
+      "worker-1",
+      "worker-0"
+    ],
+    "concurrent_pair_distinct": true,
+    "third_call_used": false,
+    "observed_workers": [
+      "worker-0",
+      "worker-1"
+    ],
+    "verdict": "PASS",
+    "reason": "the two concurrent rooms were handled by different workers"
+  },
+  "calls_summary": {
+    "made": 2,
+    "connected_and_greeted": 2,
+    "grounded_hours_reply": 2,
+    "answered": 2,
+    "all_connected_and_greeted": true
+  },
+  "telemetry": {
+    "observed": true,
+    "note": "telemetry batch stats found in worker logs",
+    "wait_result": "observed 2 MCP shutdown line(s)",
+    "per_worker": {
+      "worker-1": {
+        "provided": true,
+        "available": true,
+        "path": "C:\\Users\\Sahil\\Documents\\Gdg-Hackathon\\services\\agent\\tests\\resilience\\results\\worker_distribution_worker-1.log",
+        "line_count": 2,
+        "sample_lines": [
+          "[worker-1]                              ToolEventBatchStats(queued=0,",
+          "[worker-1]                              flushed=0, dropped=0, batches=0,"
+        ],
+        "fields": {
+          "queued": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "flushed": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "dropped": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "batches": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          }
+        },
+        "summary": {
+          "max_queue": 0.0,
+          "flushed": 0.0,
+          "dropped": 0.0
+        }
+      },
+      "worker-0": {
+        "provided": true,
+        "available": true,
+        "path": "C:\\Users\\Sahil\\Documents\\Gdg-Hackathon\\services\\agent\\tests\\resilience\\results\\worker_distribution_worker-0.log",
+        "line_count": 2,
+        "sample_lines": [
+          "[worker-0]                              ToolEventBatchStats(queued=0,",
+          "[worker-0]                              flushed=0, dropped=0, batches=0,"
+        ],
+        "fields": {
+          "queued": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "flushed": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "dropped": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "batches": {
+            "count": 1,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          }
+        },
+        "summary": {
+          "max_queue": 0.0,
+          "flushed": 0.0,
+          "dropped": 0.0
+        }
+      },
+      "all": {
+        "provided": true,
+        "available": true,
+        "path": "C:\\Users\\Sahil\\Documents\\Gdg-Hackathon\\services\\agent\\tests\\resilience\\results\\worker_distribution_supervisor.log",
+        "line_count": 4,
+        "sample_lines": [
+          "[worker-0]                              ToolEventBatchStats(queued=0,",
+          "[worker-0]                              flushed=0, dropped=0, batches=0,",
+          "[worker-1]                              ToolEventBatchStats(queued=0,",
+          "[worker-1]                              flushed=0, dropped=0, batches=0,"
+        ],
+        "fields": {
+          "queued": {
+            "count": 2,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "flushed": {
+            "count": 2,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "dropped": {
+            "count": 2,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          },
+          "batches": {
+            "count": 2,
+            "sum": 0.0,
+            "max": 0.0,
+            "last": 0.0
+          }
+        },
+        "summary": {
+          "max_queue": 0.0,
+          "flushed": 0.0,
+          "dropped": 0.0
+        }
+      }
+    },
+    "interpretation": "MCP shutdown lines were observed for both workers with queued=0, flushed=0, dropped=0, batches=0: nothing was pending at shutdown and no rows were dropped. Tool-event batches that completed earlier are not visible in these shutdown counters."
+  },
+  "cleanup": {
+    "rooms": "delete requested via LiveKit RoomService; post-run RoomService list_rooms confirmed both rooms absent at 2026-12-05T15:55:18.448764+00:00",
+    "call_rows_removed": true,
+    "call_rows_error": "",
+    "rooms_verified_absent": true,
+    "rooms_verified_at": "2026-12-05T15:55:18.448764+00:00"
+  },
+  "errors": [],
+  "verdict": "PASS"
+}

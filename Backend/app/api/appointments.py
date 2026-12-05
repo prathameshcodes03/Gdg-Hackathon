@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user_optional
-from app.core.security import ACCESS_TOKEN_HEADER, RateLimiter, enforce_rate_limit
+from app.core.security import ACCESS_TOKEN_HEADER, enforce_rate_limit, enforce_staff_rate_limit
 from app.models.user import User
 from app.schemas.appointment import AppointmentCreate, AppointmentReschedule
 from app.services.appointment_service import (
@@ -15,8 +15,6 @@ from app.services.appointment_service import (
 
 router = APIRouter(prefix="/api/appointments", tags=["Appointments"])
 
-_limiter = RateLimiter()
-
 
 @router.post("", status_code=201)
 @router.post("/", status_code=201, include_in_schema=False)
@@ -27,7 +25,7 @@ def create_appointment(
     current_user: User | None = Depends(get_current_user_optional),
     x_patient_token: str | None = Header(default=None, alias=ACCESS_TOKEN_HEADER),
 ):
-    enforce_rate_limit(request, _limiter)
+    enforce_rate_limit(request)
     return book_appointment(
         db,
         patient_id=data.patient_id,
@@ -41,7 +39,7 @@ def create_appointment(
     )
 
 
-@router.get("/{appointment_id}")
+@router.get("/{appointment_id}", dependencies=[Depends(enforce_staff_rate_limit)])
 def read_appointment(
     appointment_id: int,
     db: Session = Depends(get_db),
@@ -51,7 +49,10 @@ def read_appointment(
     return retrieve_appointment(db, appointment_id, x_patient_token, current_user)
 
 
-@router.patch("/{appointment_id}/reschedule")
+@router.patch(
+    "/{appointment_id}/reschedule",
+    dependencies=[Depends(enforce_staff_rate_limit)],
+)
 def reschedule(
     appointment_id: int,
     data: AppointmentReschedule,
@@ -70,7 +71,7 @@ def reschedule(
     )
 
 
-@router.delete("/{appointment_id}")
+@router.delete("/{appointment_id}", dependencies=[Depends(enforce_staff_rate_limit)])
 def cancel(
     appointment_id: int,
     db: Session = Depends(get_db),

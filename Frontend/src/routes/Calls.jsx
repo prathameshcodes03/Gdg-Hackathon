@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback } from "react";
 import { Info, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ENDPOINTS, get } from "../api";
@@ -6,39 +6,34 @@ import { Button } from "../components/ui/Button";
 import { Panel } from "../components/ui/Panel";
 import { StatusChip } from "../components/ui/StatusChip";
 import { CallTable } from "../components/staff/CallTable";
+import usePolling from "../hooks/usePolling";
 
 const POLL_MS = 15000;
 
 export default function Calls() {
-  const [data, setData] = useState({ available: true, calls: [] });
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const loadCalls = useCallback(async ({ quiet = false } = {}) => {
-    if (!quiet) setLoading(true);
-    setRefreshing(true);
-    try {
-      const res = await get(`${ENDPOINTS.calls}?limit=100`);
-      setData({
-        available: Boolean(res?.available),
-        calls: Array.isArray(res?.calls) ? res.calls : [],
-      });
-      setError("");
-    } catch (err) {
-      setError(err?.message || "Could not load call history.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  const fetchCalls = useCallback(async (signal) => {
+    const res = await get(`${ENDPOINTS.calls}?limit=100`, { signal });
+    return {
+      available: Boolean(res?.available),
+      calls: Array.isArray(res?.calls) ? res.calls : [],
+    };
   }, []);
 
-  useEffect(() => {
-    loadCalls();
-    const timer = setInterval(() => loadCalls({ quiet: true }), POLL_MS);
-    return () => clearInterval(timer);
-  }, [loadCalls]);
+  const {
+    data: callData,
+    error: loadError,
+    loading,
+    refreshing,
+    retrying,
+    refresh: refreshCalls,
+  } = usePolling(fetchCalls, { intervalMs: POLL_MS });
+
+  const data = callData ?? { available: true, calls: [] };
+  const error = loadError
+    ? loadError.message || "Could not load call history."
+    : "";
 
   const handleRowClick = (call) => {
     if (call?.id) {
@@ -58,16 +53,21 @@ export default function Calls() {
             durations, and measured cost.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusChip variant={data.available ? "confirmed" : "idle"}>
             {data.available ? `${data.calls.length} sessions` : "Telemetry unavailable"}
           </StatusChip>
+          {retrying && (
+            <StatusChip variant="pending" size="small" role="status">
+              Retrying…
+            </StatusChip>
+          )}
           <Button
             type="button"
             variant="secondary"
             size="sm"
             loading={refreshing}
-            onClick={() => loadCalls()}
+            onClick={() => refreshCalls()}
           >
             <RefreshCw size={14} />
             Refresh

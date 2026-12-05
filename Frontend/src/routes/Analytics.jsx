@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback } from "react";
 import { Activity, BarChart3, CheckCircle2, Clock, Info, Phone, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ENDPOINTS, get } from "../api";
@@ -9,6 +9,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { StatusChip } from "../components/ui/StatusChip";
 import { MetricCard } from "../components/staff/MetricCard";
 import { CallTable } from "../components/staff/CallTable";
+import usePolling from "../hooks/usePolling";
 
 const POLL_MS = 20000;
 
@@ -54,31 +55,24 @@ function LatencyBar({ label, value, max, hint }) {
 
 export default function Analytics() {
   const navigate = useNavigate();
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
 
-  const loadSummary = useCallback(async ({ quiet = false } = {}) => {
-    if (!quiet) setLoading(true);
-    setRefreshing(true);
-    try {
-      const data = await get(ENDPOINTS.analyticsSummary);
-      setSummary(data);
-      setError("");
-    } catch (err) {
-      setError(err?.message || "Could not load voice analytics.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const fetchSummary = useCallback(
+    async (signal) => get(ENDPOINTS.analyticsSummary, { signal }),
+    []
+  );
 
-  useEffect(() => {
-    loadSummary();
-    const timer = setInterval(() => loadSummary({ quiet: true }), POLL_MS);
-    return () => clearInterval(timer);
-  }, [loadSummary]);
+  const {
+    data: summary,
+    error: loadError,
+    loading,
+    refreshing,
+    retrying,
+    refresh: refreshSummary,
+  } = usePolling(fetchSummary, { intervalMs: POLL_MS });
+
+  const error = loadError
+    ? loadError.message || "Could not load voice analytics."
+    : "";
 
   const available = Boolean(summary?.available);
   const latency = summary?.latency || {};
@@ -104,16 +98,21 @@ export default function Analytics() {
             from the Sarvam worker.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusChip variant={available ? "confirmed" : "idle"}>
             {available ? "Live telemetry" : "Telemetry unavailable"}
           </StatusChip>
+          {retrying && (
+            <StatusChip variant="pending" size="small" role="status">
+              Retrying…
+            </StatusChip>
+          )}
           <Button
             type="button"
             variant="secondary"
             size="sm"
             loading={refreshing}
-            onClick={() => loadSummary()}
+            onClick={() => refreshSummary()}
           >
             <RefreshCw size={14} />
             Refresh

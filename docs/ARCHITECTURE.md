@@ -32,15 +32,20 @@ Frozen 3 Dec 2026 for the GDG VCET Mini Hackathon. Submission deadline 5 Dec, 11
 Browser (React + livekit-client)
    │  WebRTC audio
    ▼
-LiveKit Cloud room ──dispatch──▶ Agent worker (Python 1.9.1)
+LiveKit Cloud room ──dispatch──▶ Agent worker pool (Python 1.9.1, default 2)
                                    ├─ Sarvam STT ─▶ Sarvam LLM ─▶ Sarvam TTS
                                    ├─ DentalAgent state + confirmation gate
-                                   └─ MCPToolset (stdio)
+                                   └─ MCPToolset (stdio, one per call)
                                         ├─ business tools ──HTTP──▶ FastAPI /api/agent ──▶ Neon (business)
                                         └─ search_knowledge ──pgvector──▶ Neon (agent)
 ```
 
-Three processes, one contract:
+One FastAPI process serves both browser and agent traffic. That makes its
+in-process token bucket and TTL cache exact, so no Redis is needed; the two
+agent workers share one LiveKit agent name and are described in
+[RESILIENCE.md](RESILIENCE.md#3-topology).
+
+Three process types, one contract:
 
 1. **React client** — owns room audio UI, transcript, supervisor view, metrics dashboard.
 2. **FastAPI backend** — owns patients, appointments, services, hours, handoff tickets.
@@ -132,8 +137,23 @@ paid speech calls. The recorded runs and measured latency are in
 | Backend 5xx | "I couldn't confirm that", retry or human; no success claim |
 | Timeout | Same as 5xx; an exact same-grant same-key retry replays safely |
 | LLM provider throttled | `LLM_PROVIDER=google` or `groq` override; preflight check |
-| Sarvam credit/rate limit | Preflight balance check; reduce audio calls; text demo as last resort |
+| Sarvam credit/rate limit | Preflight balance check; LLM/STT/TTS retry with backoff, then a booking-free spoken fallback and call end |
 | LiveKit reconnect or call ends | Caller and staff UI surface the connection state, and existing handoff context remains in the queue |
+
+## Resilience and operations
+
+The full decision record, failure modes, benchmark, and knobs are in
+[RESILIENCE.md](RESILIENCE.md). The architecture-relevant summary:
+
+| Concern | Choice |
+| --- | --- |
+| Rate limits | In-process token bucket shared by all routes: auth 5/min/IP burst 10; agent 60/min per `X-Call-Id` plus 120/min/IP; staff 120/min per JWT subject; public reads 60/min/IP; `429` + `Retry-After` |
+| Caching | In-process TTL cache: clinic/services/dentists 5 min, availability 10 s (invalidated after a committed booking/reschedule/cancel), analytics 30 s; KB query/embedding cache in Postgres 15 min (cleared on ingest); never identity, patients, appointments, handoffs, or tokens |
+| Batching | `tool_events` 20 rows or 500 ms, bounded at 200 rows with drop-oldest; turns written once at call finalize; bookings, identity, and handoffs are never batched |
+| Queueing | Bounded in-process telemetry buffer, fail-open; handoff creation is synchronous with three attempts (two retries) and a spoken phone fallback; no broker or outbox |
+| Provider retries | LLM/STT/TTS: 2 retries (3 attempts), 0.5 s exponential backoff, ±25 % jitter, then a fixed "nothing was booked or changed" apology |
+| Worker load | `run_workers.py` defaults to 2 workers under the same agent name; each admits 10 concurrent calls and each call holds at most 4 outbound provider/backend requests. That is ~20 concurrent calls, up to 80 outbound requests in a burst |
+| Verification | `Backend/tests/test_rate_limiting.py`, `Backend/tests/test_cache.py`, `services/agent/tests/test_call_telemetry.py`, `test_provider_retries.py`, `test_worker_load_management.py`, `test_handoff_retries.py`, `test_kb_query_cache.py`, and `services/agent/tests/resilience/load_test.py` |
 
 ## Status
 

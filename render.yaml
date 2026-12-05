@@ -1,0 +1,103 @@
+# Render Blueprint: FastAPI backend + LiveKit/Sarvam agent worker.
+# Secrets marked sync:false must be filled in the Render dashboard (or via the
+# Render CLI/API) on first deploy; they are not stored in this file.
+envVarGroups:
+  - name: dentora-shared
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: LIVEKIT_AGENT_NAME
+        value: dental-agent
+      - key: API_PREFIX
+        value: /api/agent
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: EMBEDDING_DIM
+        value: "768"
+      - key: KB_MATCH_THRESHOLD
+        value: "0.55"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: CACHE_ENABLED
+        value: "true"
+
+services:
+  - type: web
+    name: dentora-backend
+    runtime: python
+    rootDir: Backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: dentora-shared
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: CONFIRMATION_SECRET
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      # Optional email/profile features from origin/main.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: Dentora
+      - key: IMAGEKIT_PUBLIC_KEY
+        sync: false
+      - key: IMAGEKIT_PRIVATE_KEY
+        sync: false
+      - key: IMAGEKIT_URL_ENDPOINT
+        sync: false
+
+  - type: worker
+    name: dentora-agent
+    runtime: python
+    rootDir: services/agent
+    buildCommand: pip install -e .
+    startCommand: python -m agent.main dev
+    envVars:
+      - fromGroup: dentora-shared
+      - key: DATABASE_URL
+        sync: false
+      - key: CONFIRMATION_SECRET
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: API_BASE_URL
+        value: https://dentora-backend.onrender.com
+      - key: MAX_CONCURRENT_CALLS_PER_WORKER
+        value: "10"
+      - key: MCP_OUTBOUND_CONCURRENCY
+        value: "4"
+      - key: PROVIDER_MAX_RETRIES
+        value: "2"
+      - key: TOOL_EVENT_BATCH_SIZE
+        value: "20"
+      - key: TOOL_EVENT_FLUSH_INTERVAL_MS
+        value: "500"
+      - key: KB_CACHE_TTL_SECONDS
+        value: "900"

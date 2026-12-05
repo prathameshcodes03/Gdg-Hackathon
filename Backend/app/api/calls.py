@@ -17,14 +17,21 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.cache import cached, make_cache_key
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.dependencies import require_role
 from app.core.exceptions import NotFoundError
+from app.core.security import enforce_staff_rate_limit
 from app.models.user import User
 
 logger = logging.getLogger("app.calls")
 
-router = APIRouter(prefix="/api", tags=["Call telemetry"])
+router = APIRouter(
+    prefix="/api",
+    tags=["Call telemetry"],
+    dependencies=[Depends(enforce_staff_rate_limit)],
+)
 _STAFF = ("DOCTOR", "ADMIN")
 
 _CALL_COLUMNS = (
@@ -202,6 +209,15 @@ def analytics_summary(
     db: Session = Depends(get_db),
     _staff: User = Depends(require_role(*_STAFF)),
 ) -> dict[str, Any]:
+    settings = get_settings()
+    return cached(
+        make_cache_key("analytics", resource="summary"),
+        settings.cache_ttl_analytics_seconds,
+        lambda: _build_analytics_summary(db),
+    )
+
+
+def _build_analytics_summary(db: Session) -> dict[str, Any]:
     if not _agent_tables_present(db):
         return _empty_analytics()
 

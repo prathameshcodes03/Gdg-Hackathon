@@ -44,6 +44,16 @@ _NEGATIVE = re.compile(
     re.IGNORECASE,
 )
 
+# A confirmation must be an unqualified yes to the exact summary that was read
+# back. Words like "but", "instead", or "different" mean the caller is still
+# changing the target, so the gate must stay closed even when the utterance also
+# contains "I confirm". Asking again is safe; booking the wrong slot is not.
+_QUALIFIER = re.compile(
+    r"\b(but|however|actually|instead|different|other|another|"
+    r"change|changed|move|wait|hold on|not|except|unless|maybe|perhaps|if)\b",
+    re.IGNORECASE,
+)
+
 _HUMAN = re.compile(
     r"\b(human|agent|representative|staff|person|someone|talk to|"
     r"insaan|aadmi|manager|receptionist)\b",
@@ -110,9 +120,12 @@ class CallState:
 
 
 def is_affirmative(text: str) -> bool:
-    # Acknowledgements and conditional replies cannot authorize a change.
-    # Preserve question marks so "yes?" is not accepted as a confirmation.
-    return bool(_AFFIRMATIVE.fullmatch(text.strip().rstrip(".!।").strip()))
+    # Acknowledgements, questions, and qualified or conditional replies cannot
+    # authorize a change. "I confirm, but make it Friday" confirms nothing.
+    cleaned = text.strip().rstrip(".!।").strip()
+    if not cleaned or "?" in cleaned or _QUALIFIER.search(cleaned):
+        return False
+    return bool(_AFFIRMATIVE.fullmatch(cleaned))
 
 
 def is_negative(text: str) -> bool:

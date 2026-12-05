@@ -179,4 +179,43 @@ server, which targets the real `/api/agent` gateway. `API_BASE_URL` and
   live clinic facts (hours, services, prices, slots) come from the structured
   backend tools. Below-threshold questions are refused and escalated.
 
+## Resilience and operations
+
+The deployment is deliberately small: **one FastAPI/uvicorn process**, **two
+LiveKit agent workers under one agent name**, **one MCP stdio subprocess per
+call**, and **Neon Postgres only**. One backend process makes the in-process
+rate limiter and response cache exact, so there is no Redis or broker.
+
+- **Rate limits**: auth 5/min/IP (burst 10); `/api/agent` 60/min per `X-Call-Id`
+  plus 120/min/IP; staff APIs 120/min per JWT subject; public reads 60/min/IP.
+  Rejections are `429` with `Retry-After`.
+- **Caches**: clinic/services/dentists 5 min; availability 10 s and invalidated
+  after a committed booking/reschedule/cancel; analytics 30 s; KB query cache in
+  Postgres 15 min, cleared on ingest. Identity, patients, appointments,
+  handoffs, and room tokens are never cached.
+- **Batching / queueing**: `tool_events` flush at 20 rows or 500 ms, bounded at
+  200 with drop-oldest; turns flush once at call end. Bookings, identity, and
+  handoffs stay synchronous. A handoff gets three attempts (two retries), then
+  the agent speaks the clinic phone number. There is no outbox.
+- **Provider retries**: LLM/STT/TTS retry twice with exponential backoff and
+  jitter; after exhaustion the agent says nothing was booked or changed and
+  ends the call.
+- **Worker load**: `MAX_CONCURRENT_CALLS_PER_WORKER` (default 10) admits calls
+  per worker, and each call holds at most 4 outbound requests
+  (`MCP_OUTBOUND_CONCURRENCY`). The default pool is about 20 concurrent calls
+  (up to 80 outbound requests in a burst).
+
+Run the default two-worker pool and the resilience benchmark:
+
+```bat
+.venv\Scripts\python.exe services\agent\scripts\run_workers.py
+.venv\Scripts\python.exe services\agent\tests\resilience\load_test.py --concurrency 20 --duration 20
+```
+
+The load test asserts no `5xx`, `Retry-After` on every `429`, and no transport
+errors, and writes JSON/Markdown reports under
+`services/agent/tests/resilience/results/`. See
+[docs/RESILIENCE.md](docs/RESILIENCE.md) for the ADR, policy tables, failure
+modes, all knobs, and the reconciliation list.
+
 See `docs/ARCHITECTURE.md` and `docs/CONTRACT.md`.

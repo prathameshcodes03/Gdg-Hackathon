@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.cache import invalidate_availability
 from app.core.exceptions import (
     ConflictError,
     DatabaseError,
@@ -534,6 +535,8 @@ def book_appointment(
         expected_dentist_id=chosen.id, expected_patient_id=patient_id,
         expected_service_id=service.id, expected_start_utc=start_utc, expected_end_utc=end_utc,
     )
+    # A committed booking changes the public availability view immediately.
+    invalidate_availability()
     return {"verified": True, "replayed": False, "appointment": _serialize(db, persisted)}
 
 
@@ -828,6 +831,8 @@ def reschedule_appointment(
 
     db.expire_all()
     persisted = _verify_persisted(db, appointment_id, expected_status=STATUS_CONFIRMED)
+    # A committed reschedule frees the old slot and occupies the new one.
+    invalidate_availability()
     return {"verified": True, "appointment": _serialize(db, persisted)}
 
 
@@ -983,6 +988,8 @@ def cancel_appointment(
 
     db.expire_all()
     persisted = _verify_persisted(db, appointment_id, expected_status=STATUS_CANCELLED)
+    # A committed cancellation frees the slot for other callers.
+    invalidate_availability()
     return {"verified": True, "appointment": _serialize(db, persisted)}
 
 

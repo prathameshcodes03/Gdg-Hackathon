@@ -3,12 +3,12 @@
 POST  /api/admin/doctors                    - register a dentist (ADMIN only)
 PATCH /api/admin/patients/{id}/date-of-birth - enroll a legacy patient's DOB (ADMIN only)
 """
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_role
-from app.core.security import RateLimiter, enforce_rate_limit
+from app.core.security import enforce_staff_rate_limit
 from app.models.user import User
 from app.schemas.admin import (
     DentistRegisterRequest,
@@ -21,21 +21,18 @@ from app.services.patient_service import enroll_patient_date_of_birth
 
 router = APIRouter(prefix="/api/admin", tags=["Admin Management"])
 
-_limiter = RateLimiter()
-
 
 @router.post(
     "/doctors",
     status_code=status.HTTP_201_CREATED,
     response_model=DentistRegisterResponse,
+    dependencies=[Depends(enforce_staff_rate_limit)],
 )
 def register_dentist(
     data: DentistRegisterRequest,
-    request: Request,
     db: Session = Depends(get_db),
     admin_user: User = Depends(require_role("ADMIN")),
 ):
-    enforce_rate_limit(request, _limiter)
     user = register_dentist_by_admin(
         db,
         admin_user=admin_user,
@@ -56,11 +53,11 @@ def register_dentist(
 @router.patch(
     "/patients/{patient_id}/date-of-birth",
     response_model=PatientDobEnrollResponse,
+    dependencies=[Depends(enforce_staff_rate_limit)],
 )
 def enroll_patient_dob(
     patient_id: int,
     data: PatientDobEnrollRequest,
-    request: Request,
     db: Session = Depends(get_db),
     admin_user: User = Depends(require_role("ADMIN")),
 ):
@@ -71,7 +68,6 @@ def enroll_patient_dob(
     The operation is fill-only: a differing existing DOB is a 409, not an
     overwrite.
     """
-    enforce_rate_limit(request, _limiter)
     patient, enrolled = enroll_patient_date_of_birth(
         db,
         patient_id=patient_id,

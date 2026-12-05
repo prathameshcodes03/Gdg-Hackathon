@@ -40,5 +40,15 @@ grounded hours, staff takeover, expired room, and analytics.
 
 The pace 1.00 vs 0.95 pair, the 0.75/1.25 calibration anchors, and the manifest.
 
+## resilience/ — limits, caches, batching, queueing, load balancing
+
+- `benchmark.*` — 20-client, 20-second backend run: 6,124 requests, 0 5xx, every
+  429 with `Retry-After`, cache hit counters.
+- `worker_distribution.*` — two concurrent live calls handled by `worker-0` and
+  `worker-1`, both grounded on Saturday 6 PM.
+- Supervisor and per-worker logs are included.
+
+See `resilience/README.md` for the exact commands and numbers.
+
 The same raw set also exists in the dated
 `Dentora-Challenge-Evidence-2026-12-05` folder adjacent to the checkout.

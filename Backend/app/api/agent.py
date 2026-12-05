@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.cache import cached, make_cache_key
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import (
@@ -52,6 +53,7 @@ from app.core.exceptions import (
     UnauthorizedError,
     ValidationError,
 )
+from app.core.security import enforce_agent_rate_limits
 from app.models.appointment import (
     STATUS_CONFIRMED,
     Appointment,
@@ -66,6 +68,7 @@ from app.services.appointment_service import (
 )
 from app.services.availability_service import find_free_dentist, generate_availability
 from app.services.clinic_service import get_active_clinic
+from app.services.handoff_service import get_or_create_active_ticket
 from app.services.service_service import get_active_service, list_active_services
 from app.utils.datetime_utils import (
     clinic_today,
@@ -75,7 +78,11 @@ from app.utils.datetime_utils import (
     parse_iso_date,
 )
 
-router = APIRouter(prefix="/api/agent", tags=["Agent Gateway"])
+router = APIRouter(
+    prefix="/api/agent",
+    tags=["Agent Gateway"],
+    dependencies=[Depends(enforce_agent_rate_limits)],
+)
 
 CONTRACT_STATUS = {
     "CONFIRMED": "booked",
@@ -378,44 +385,58 @@ def health() -> dict[str, str]:
 
 @router.get("/business")
 def business(db: Session = Depends(get_db)) -> dict[str, Any]:
-    clinic = get_active_clinic(db)
-    working = clinic.working_day_set()
-    day_names = [
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-    ]
-    hours = []
-    for index, name in enumerate(day_names):
-        iso_weekday = 7 if index == 0 else index
-        open_day = iso_weekday in working
-        hours.append(
-            {
-                "weekday": name,
-                "opens_at": fmt_time(clinic.opening_hours) if open_day else None,
-                "closes_at": fmt_time(clinic.closing_hours) if open_day else None,
-                "closed": not open_day,
-            }
-        )
-    return {
-        "name": clinic.name,
-        "address": clinic.address,
-        "phone": clinic.contact_number,
-        "email": clinic.email,
-        "timezone": clinic.timezone,
-        "hours": hours,
-        "services": [_service_contract(s) for s in list_active_services(db)],
-        "policies": {},
-    }
+    settings = get_settings()
+
+    def load() -> dict[str, Any]:
+        clinic = get_active_clinic(db)
+        working = clinic.working_day_set()
+        day_names = [
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+        ]
+        hours = []
+        for index, name in enumerate(day_names):
+            iso_weekday = 7 if index == 0 else index
+            open_day = iso_weekday in working
+            hours.append(
+                {
+                    "weekday": name,
+                    "opens_at": fmt_time(clinic.opening_hours) if open_day else None,
+                    "closes_at": fmt_time(clinic.closing_hours) if open_day else None,
+                    "closed": not open_day,
+                }
+            )
+        return {
+            "name": clinic.name,
+            "address": clinic.address,
+            "phone": clinic.contact_number,
+            "email": clinic.email,
+            "timezone": clinic.timezone,
+            "hours": hours,
+            "services": [_service_contract(s) for s in list_active_services(db)],
+            "policies": {},
+        }
+
+    return cached(
+        make_cache_key("business", resource="agent_business"),
+        settings.cache_ttl_business_seconds,
+        load,
+    )
 
 
 @router.get("/services")
 def services(db: Session = Depends(get_db)) -> dict[str, Any]:
-    return {"services": [_service_contract(s) for s in list_active_services(db)]}
+    settings = get_settings()
+    return cached(
+        make_cache_key("business", resource="agent_services"),
+        settings.cache_ttl_business_seconds,
+        lambda: {"services": [_service_contract(s) for s in list_active_services(db)]},
+    )
 
 
 @router.get("/availability")
@@ -439,29 +460,42 @@ def availability(
     if start < today:
         start = today
 
-    slots: list[dict[str, Any]] = []
-    seen: set[tuple[date, str]] = set()
-    day = start
-    while day <= end:
-        result = generate_availability(db, service_id=sid, day=day)
-        for slot in result["slots"]:
-            key = (day, slot["start_time"])
-            if key in seen:
-                continue  # another eligible dentist offers the same time
-            seen.add(key)
-            starts_at = datetime.combine(day, parse_hhmm(slot["start_time"])).replace(
-                tzinfo=tz
-            )
-            slots.append(
-                {
-                    "slot_id": starts_at.isoformat(),
-                    "starts_at": starts_at.isoformat(),
-                    "duration_min": result["duration_minutes"],
-                }
-            )
-        day += timedelta(days=1)
-    slots.sort(key=lambda item: item["starts_at"])
-    return {"service_id": str(sid), "slots": slots}
+    def load() -> dict[str, Any]:
+        slots: list[dict[str, Any]] = []
+        seen: set[tuple[date, str]] = set()
+        day = start
+        while day <= end:
+            result = generate_availability(db, service_id=sid, day=day)
+            for slot in result["slots"]:
+                key = (day, slot["start_time"])
+                if key in seen:
+                    continue  # another eligible dentist offers the same time
+                seen.add(key)
+                starts_at = datetime.combine(
+                    day, parse_hhmm(slot["start_time"])
+                ).replace(tzinfo=tz)
+                slots.append(
+                    {
+                        "slot_id": starts_at.isoformat(),
+                        "starts_at": starts_at.isoformat(),
+                        "duration_min": result["duration_minutes"],
+                    }
+                )
+            day += timedelta(days=1)
+        slots.sort(key=lambda item: item["starts_at"])
+        return {"service_id": str(sid), "slots": slots}
+
+    return cached(
+        make_cache_key(
+            "availability",
+            resource="agent",
+            service_id=sid,
+            date_from=start.isoformat(),
+            date_to=end.isoformat(),
+        ),
+        get_settings().cache_ttl_availability_seconds,
+        load,
+    )
 
 
 @router.post("/identity/verify")
@@ -704,23 +738,7 @@ def cancel(
     return _appointment_contract(result["appointment"], tz)
 
 
-@router.post("/handoffs", status_code=201)
-def create_handoff(
-    body: HandoffRequest, db: Session = Depends(get_db)
-) -> dict[str, Any]:
-    if body.reason not in HANDOFF_REASONS:
-        raise ValidationError(
-            "reason must be one of: " + ", ".join(sorted(HANDOFF_REASONS))
-        )
-    ticket = HandoffTicket(
-        call_id=body.call_id,
-        reason=body.reason,
-        summary=body.summary,
-        status=STATUS_OPEN,
-    )
-    db.add(ticket)
-    db.commit()
-    db.refresh(ticket)
+def _handoff_payload(ticket: HandoffTicket) -> dict[str, Any]:
     return {
         "ticket_id": str(ticket.id),
         "call_id": ticket.call_id,
@@ -729,3 +747,26 @@ def create_handoff(
         "status": ticket.status,
         "created_at": ticket.created_at.isoformat() if ticket.created_at else None,
     }
+
+
+@router.post("/handoffs", status_code=201)
+def create_handoff(
+    body: HandoffRequest, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    if body.reason not in HANDOFF_REASONS:
+        raise ValidationError(
+            "reason must be one of: " + ", ".join(sorted(HANDOFF_REASONS))
+        )
+    # The MCP client retries timeouts/429/5xx; a retry for the same live call
+    # must return the already-open ticket instead of creating a duplicate.
+    ticket, _created = get_or_create_active_ticket(
+        db,
+        call_id=body.call_id,
+        build_ticket=lambda: HandoffTicket(
+            call_id=body.call_id,
+            reason=body.reason,
+            summary=body.summary,
+            status=STATUS_OPEN,
+        ),
+    )
+    return _handoff_payload(ticket)
