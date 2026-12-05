@@ -138,6 +138,11 @@ WORKFLOWS
   get_confirmation_ref -> cancel_appointment.
 - If a slot is taken (409), apologise briefly and offer alternatives from a fresh
   get_availability call. Do not retry the same slot.
+- When the caller asks for a specific day or time, call get_availability for that
+  day and the next seven days (set date_from to that day, or omit both dates to
+  search the next week). If the requested day has no slots because the clinic is
+  closed, it is Sunday, or it is fully booked, do not stop at "slot unavailable":
+  offer the earliest two or three slots from the next open days.
 
 HANDOFF AND RECOVERY
 - Call create_handoff_ticket with a concise summary when: the caller asks for a human, two
