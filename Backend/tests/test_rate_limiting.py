@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from app.core import security
+from app.core import agent_gateway_auth, security
 from app.core.exceptions import (
     AppError,
     RateLimitedError,
@@ -269,6 +269,12 @@ def test_agent_router_dependency_returns_429_with_retry_after(monkeypatch):
     import app.main as main_module
 
     monkeypatch.setattr(security, "get_settings", lambda: settings_stub())
+    monkeypatch.delenv("AGENT_GATEWAY_API_KEY", raising=False)
+    monkeypatch.setattr(
+        agent_gateway_auth,
+        "get_settings",
+        lambda: SimpleNamespace(environment="test", agent_gateway_api_key=""),
+    )
     client = TestClient(main_module.app, raise_server_exceptions=False)
     headers = {"X-Call-Id": "route-level-call"}
 

@@ -178,6 +178,8 @@ class Settings(BaseSettings):
 
     # Safety / observability
     confirmation_secret: str = "dev-change-me"
+    # Shared transport key the MCP subprocess sends as X-Agent-Api-Key.
+    agent_gateway_api_key: str = ""
     call_retention_days: int = 7
     recordings_dir: str = "./recordings"
     log_level: str = "INFO"

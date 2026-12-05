@@ -33,6 +33,7 @@ source for the Vercel/worker values.
 | `DATABASE_URL` | Neon PostgreSQL (pooled) |
 | `JWT_SECRET_KEY` | Backend JWT signing |
 | `CONFIRMATION_SECRET` | Shared HMAC secret for the confirmation gate |
+| `AGENT_GATEWAY_API_KEY` | Shared transport key the worker sends as `X-Agent-Api-Key`; production fails closed with 503 if empty |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit token minting |
 | `LIVEKIT_AGENT_NAME=dental-agent` | Dispatch target |
 | `SARVAM_API_KEY` | Voice agent provider |
@@ -51,8 +52,8 @@ source for the Vercel/worker values.
 
 ### Agent worker
 
-The worker uses the same `DATABASE_URL`, LiveKit, Sarvam, Google, and
-`CONFIRMATION_SECRET` as the backend, plus:
+The worker uses the same `DATABASE_URL`, LiveKit, Sarvam, Google,
+`CONFIRMATION_SECRET`, and `AGENT_GATEWAY_API_KEY` as the backend, plus:
 
 ```bat
 set API_BASE_URL=https://dentora-backend.vercel.app

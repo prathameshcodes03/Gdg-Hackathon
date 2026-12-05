@@ -35,7 +35,7 @@ def _mcp_env(settings: Settings, call_id: str) -> dict[str, str]:
             "API_TIMEOUT_SECONDS": str(settings.api_timeout_seconds),
             "DATABASE_URL": settings.database_url,
             "CONFIRMATION_SECRET": settings.confirmation_secret,
-            "AGENT_GATEWAY_API_KEY": os.getenv("AGENT_GATEWAY_API_KEY", ""),
+            "AGENT_GATEWAY_API_KEY": settings.agent_gateway_api_key or os.getenv("AGENT_GATEWAY_API_KEY", ""),
             "GOOGLE_API_KEY": settings.google_api_key,
             "EMBEDDING_MODEL": settings.embedding_model,
             "EMBEDDING_DIM": str(settings.embedding_dim),

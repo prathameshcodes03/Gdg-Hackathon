@@ -225,6 +225,7 @@ def _backend_env(db_url: str) -> dict[str, str]:
             "RATE_LIMIT_ENABLED": "false",
             "CONFIRMATION_SECRET": CONFIRMATION_SECRET,
             "JWT_SECRET_KEY": E2E_JWT_SECRET,
+            "AGENT_GATEWAY_API_KEY": "",
             "AGENT_IDENTITY_TTL_SECONDS": "900",
             "PYTHONPATH": str(BACKEND),
         }
@@ -310,6 +311,7 @@ def mcp(backend: RealBackend):
     os.environ["API_BASE_URL"] = backend.root_url
     os.environ["API_PREFIX"] = os.getenv("AGENT_E2E_API_PREFIX", "/api/agent").rstrip("/")
     os.environ["CONFIRMATION_SECRET"] = CONFIRMATION_SECRET
+    os.environ["AGENT_GATEWAY_API_KEY"] = ""
     os.environ["API_TIMEOUT_SECONDS"] = "10"
     # Keep agent-side Neon metrics/RAG out of this test; only the backend DB is real.
     os.environ.pop("DATABASE_URL", None)
