@@ -8,7 +8,7 @@ escalates to a human with context.
 
 **Submission deadline** is 5 December 2026 at 11:59 PM IST. [Challenge brief](https://gdg-vcet.vercel.app/challenge)
 
-**Branch** `feat/ai-voice-agent-scaffold`. [Challenge verification](docs/CHALLENGE_VERIFICATION.md) · [Evidence](evidence/README.md)
+**Branch** `feat/ai-voice-agent-scaffold`. [Challenge verification](docs/CHALLENGE_VERIFICATION.md) · [Evidence](evidence/README.md) · [Deployment](docs/DEPLOYMENT.md)
 
 ## Stack
 

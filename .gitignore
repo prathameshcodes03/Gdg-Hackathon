@@ -29,6 +29,9 @@ recordings/
 !evidence/**/*.wav
 !evidence/**/*.log
 
+# Vercel CLI metadata
+.vercel/
+
 # Agent worktrees / local tooling
 .claude/
 
