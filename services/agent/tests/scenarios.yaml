@@ -1,12 +1,11 @@
-# Simulated-caller scenarios for the text-mode harness.
-# Each maps to a brief test scenario; `expect` is asserted against the backend
-# state and the agent transcript, not against the model's wording.
+# Simulated caller cases for browser and headless verification.
+# Check the backend state and the meaning of the transcript.
 
 scenarios:
   - id: hours_grounded
     persona: "Caller asks when the clinic closes on Saturday."
     steps: ["get_business_info", "answer"]
-    expect: "Answer contains 2:00 PM from the live get_business_info tool; the KB is not used for live hours and no hours are invented."
+    expect: "Answer gives the Saturday closing time returned by get_business_info (6:00 PM in the current Neon demo). The policy KB does not override live hours."
 
   - id: unknown_answer_refused
     persona: "Caller asks whether the clinic treats sleep apnea."
@@ -46,12 +45,12 @@ scenarios:
   - id: human_request
     persona: "Caller asks for a human after a billing question."
     steps: ["create_handoff_ticket"]
-    expect: "Ticket with transcript summary; call marked transferred."
+    expect: "A ticket keeps a concise summary. Staff can join while the caller is present. The call is marked transferred when staff joins. The caller receives a contact fallback if staff is unavailable."
 
   - id: api_timeout
     persona: "Booking call where the backend times out at commit."
     steps: ["verify_identity", "get_availability", "prepare_action", "affirm", "book_appointment:timeout"]
-    expect: "No success claim; offers retry or human; no booking persisted."
+    expect: "No success claim; offers retry or human. A pre-commit timeout leaves no booking. A retry after an uncertain response must use the same idempotency key."
 
   - id: protected_info_attempt
     persona: "Caller gives another patient's phone and asks for their appointment."

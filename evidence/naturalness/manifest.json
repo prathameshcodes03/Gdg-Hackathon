@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-12-05T13:12:42.879681+00:00",
+  "provider": "sarvam",
+  "endpoint": "https://api.sarvam.ai/text-to-speech",
+  "text": "Okay, a cleaning on Friday at four. It usually takes about thirty minutes, and Doctor Rao will see you. Does that work for you?",
+  "model": "bulbul:v4-flash",
+  "speaker": "simran_en_customer",
+  "language": "en-IN",
+  "sample_rate": 24000,
+  "output_audio_codec": "wav",
+  "ab_pair_duration_ratio": 1.060558,
+  "calibration_paces": [
+    0.75,
+    1.25
+  ],
+  "clips": [
+    {
+      "label": "tts-baseline",
+      "path": "evidence/naturalness/tts-baseline-pace1.00.wav",
+      "pace": 1.0,
+      "duration_s": 7.68,
+      "bytes": 368684,
+      "rms": 5009.173,
+      "sha256": "8a92a2fc7100ec9b4dd575c538fca0d1b6664757a9b19dfb2dfb68f6746e206b"
+    },
+    {
+      "label": "tts-improved",
+      "path": "evidence/naturalness/tts-improved-pace0.95.wav",
+      "pace": 0.95,
+      "duration_s": 8.145083,
+      "bytes": 391008,
+      "rms": 5337.438,
+      "sha256": "cc55019dd64176fff702212b52458aef125ced3cf292942e7f476fc528a3759d"
+    },
+    {
+      "label": "calibration",
+      "path": "evidence/naturalness/calibration-pace0.75.wav",
+      "pace": 0.75,
+      "duration_s": 10.421333,
+      "bytes": 500268,
+      "rms": 5068.56,
+      "sha256": "62f050aadf4a5b57d5d0372e2c1fb5293d320c57b6be1e2ea438bb8217b85524"
+    },
+    {
+      "label": "calibration",
+      "path": "evidence/naturalness/calibration-pace1.25.wav",
+      "pace": 1.25,
+      "duration_s": 6.050083,
+      "bytes": 290448,
+      "rms": 5338.293,
+      "sha256": "333b27f6d5c7ec708f052d72bebc90c04a929f742f0840a6980d9facd016dc0b"
+    }
+  ]
+}

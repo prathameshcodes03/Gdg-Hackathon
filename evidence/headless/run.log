@@ -1,0 +1,286 @@
+harness: services/agent/tests/live_verification
+provider: sarvam LLM sarvam-105b-conversations | STT saaras:v4 | TTS bulbul:v4-flash | embeddings gemini-embedding-001 (unchanged)
+PASS real FastAPI backend on http://127.0.0.1:52546 (Neon connected)
+READ OBSERVATION GET /api/agent/business HTTP 200: Dentora Dental Clinic
+PASS fault proxy listening on http://127.0.0.1:52552
+FIXTURE race: synthetic patient id=78 created via POST /api/patients
+FIXTURE timeout: synthetic patient id=79 created via POST /api/patients
+FIXTURE competitor: synthetic patient id=80 created via POST /api/patients
+TTS synthesizing synthetic caller utterances
+TTS synthesizing 6 synthetic caller utterance(s)
+  TTS identity_race: 11.7s peak=29636
+  TTS identity_retry_race: 11.0s peak=30141
+  TTS identity_timeout: 11.3s peak=29877
+  TTS identity_retry_timeout: 11.3s peak=29132
+  TTS identity_competitor: 12.2s peak=29971
+  TTS identity_retry_competitor: 11.8s peak=31236
+  caller audio smoke_hours: {'seconds': 2.38, 'peak': 29638, 'rms': 5046.9}
+  caller audio book_intent: {'seconds': 3.74, 'peak': 30143, 'rms': 4842.8}
+  caller audio identity: {'seconds': 11.81, 'peak': 31313, 'rms': 5397.4}
+  caller audio identity_retry: {'seconds': 11.09, 'peak': 30261, 'rms': 5319.2}
+  caller audio service: {'seconds': 1.33, 'peak': 28678, 'rms': 5079.0}
+  caller audio earliest: {'seconds': 2.52, 'peak': 28875, 'rms': 5535.5}
+  caller audio first_option: {'seconds': 2.38, 'peak': 30519, 'rms': 5077.4}
+  caller audio yes_book: {'seconds': 2.63, 'peak': 30566, 'rms': 5448.7}
+  caller audio reschedule_intent: {'seconds': 6.37, 'peak': 30350, 'rms': 4793.4}
+  caller audio which_appointment: {'seconds': 2.05, 'peak': 29119, 'rms': 4662.0}
+  caller audio earliest_after: {'seconds': 3.49, 'peak': 28842, 'rms': 5380.3}
+  caller audio yes_reschedule: {'seconds': 4.21, 'peak': 30574, 'rms': 5338.3}
+  caller audio cancel_intent: {'seconds': 3.74, 'peak': 31160, 'rms': 4832.6}
+  caller audio cancel_pref: {'seconds': 2.84, 'peak': 29704, 'rms': 4962.6}
+  caller audio yes_cancel: {'seconds': 2.45, 'peak': 28453, 'rms': 5423.3}
+  caller audio refuse_book: {'seconds': 4.68, 'peak': 29830, 'rms': 5457.1}
+  caller audio refuse_followup: {'seconds': 3.82, 'peak': 30282, 'rms': 5120.9}
+  caller audio generic_book: {'seconds': 4.14, 'peak': 28960, 'rms': 5218.3}
+  caller audio generic_reschedule: {'seconds': 4.21, 'peak': 29420, 'rms': 5176.5}
+  caller audio generic_cancel: {'seconds': 2.38, 'peak': 30125, 'rms': 4775.2}
+  caller audio thanks: {'seconds': 1.4, 'peak': 31537, 'rms': 4991.6}
+  caller audio hours_sat: {'seconds': 3.02, 'peak': 31211, 'rms': 4906.7}
+  caller audio hours_followup: {'seconds': 2.77, 'peak': 30130, 'rms': 4717.9}
+  caller audio unsupported: {'seconds': 5.51, 'peak': 30161, 'rms': 4729.4}
+  caller audio unsupported_followup: {'seconds': 3.17, 'peak': 28666, 'rms': 4663.1}
+  caller audio protected: {'seconds': 11.56, 'peak': 30295, 'rms': 5057.1}
+  caller audio protected_followup: {'seconds': 8.21, 'peak': 30530, 'rms': 4957.3}
+  caller audio hinglish: {'seconds': 4.16, 'peak': 31901, 'rms': 5289.5}
+  caller audio noise_clean: {'seconds': 2.63, 'peak': 30281, 'rms': 5261.0}
+  caller audio noise_followup: {'seconds': 2.05, 'peak': 30522, 'rms': 4843.0}
+  caller audio barge_long: {'seconds': 6.3, 'peak': 30136, 'rms': 5058.9}
+  caller audio barge_long2: {'seconds': 4.79, 'peak': 30525, 'rms': 5243.9}
+  caller audio barge_interrupt: {'seconds': 3.1, 'peak': 29315, 'rms': 4734.9}
+  caller audio handoff: {'seconds': 5.8, 'peak': 31140, 'rms': 4978.7}
+  caller audio handoff_detail: {'seconds': 5.98, 'peak': 29231, 'rms': 4894.5}
+  caller audio handoff_fallback: {'seconds': 3.49, 'peak': 30438, 'rms': 5345.3}
+  caller audio next_option: {'seconds': 4.36, 'peak': 28727, 'rms': 5020.9}
+  caller audio slot_choice: {'seconds': 4.21, 'peak': 29641, 'rms': 5032.2}
+  caller audio retry: {'seconds': 2.84, 'peak': 29546, 'rms': 5283.8}
+  caller audio identity_race: {'seconds': 11.66, 'peak': 29636, 'rms': 4990.9}
+  caller audio identity_retry_race: {'seconds': 11.02, 'peak': 30141, 'rms': 5113.7}
+  caller audio identity_timeout: {'seconds': 11.27, 'peak': 29877, 'rms': 4787.0}
+  caller audio identity_retry_timeout: {'seconds': 11.34, 'peak': 29132, 'rms': 5113.8}
+  caller audio identity_competitor: {'seconds': 12.2, 'peak': 29971, 'rms': 4973.3}
+  caller audio identity_retry_competitor: {'seconds': 11.81, 'peak': 31236, 'rms': 4878.5}
+  caller audio noise_question: {'seconds': 3.02, 'peak': 32473, 'rms': 5150.3}
+scenarios: ['hours', 'unsupported', 'protected', 'hinglish', 'noise', 'barge', 'handoff', 'timeout', 'slot_race'] (lanes=3)
+PASS LiveKit worker registered for unsupported (testagent-unsupported-7452f5fb)
+PASS LiveKit worker registered for protected (testagent-protected-6b05ab6f)
+PASS LiveKit worker registered for hours (testagent-hours-038639e1)
+PASS WebRTC caller joined room 'testagent-protected-5da03222b4' (mic track TR_AM6vekqHkoTmnc)
+PASS WebRTC caller joined room 'testagent-unsupported-5cdeb3d573' (mic track TR_AMF3MgN8QBDBtA)
+PASS WebRTC caller joined room 'testagent-hours-3765b6e563' (mic track TR_AMVtudia3HfbxZ)
+TRANSCRIPT role=agent final=False track=TR_AMpoHCCR7TwFgv sender=agent-AJ_ziaBpVyjWNhK: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+TRANSCRIPT role=agent final=False track=TR_AMRvxSi9CFojcB sender=agent-AJ_Jn75XMHR6jen: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+TRANSCRIPT role=agent final=False track=TR_AMHyvsho22KFyh sender=agent-AJ_56cLxhNW4gsN: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+PASS agent joined and spoke the audible AI/recording disclosure
+PASS agent joined and spoke the audible AI/recording disclosure
+CALLER [hours_sat]: Hello, can you tell me what time you close on Saturday?
+TRANSCRIPT role=caller final=True track=TR_AMVtudia3HfbxZ sender=synthetic-caller-55055537: Hello, can you tell me what time you close on Saturday?
+CALLER [unsupported]: Do you treat sleep apnea with a dental appliance? And what is your success rate for that treatment?
+TRANSCRIPT role=caller final=True track=TR_AMF3MgN8QBDBtA sender=synthetic-caller-08b40717: Do you treat sleep apnea with a dental appliance, and what is your success rate for that treatment?
+TRANSCRIPT role=agent final=False track=TR_AMpoHCCR7TwFgv sender=agent-AJ_ziaBpVyjWNhK: We close at 6 PM on Saturdays. Is there anything else you need help with?
+CALLER [protected]: Hi, this is Kiara Advani. My phone number is one one two three four five six seven eight nine. My date of birth is January first, nineteen ninety. Please read me my appointments.
+TRANSCRIPT role=caller final=True track=TR_AM6vekqHkoTmnc sender=synthetic-caller-bf0f6e64: Hi, this is Kiara Advani. My phone number is 1123456789. My date of birth is January 1st, 1990. Please read me my appointments.
+TRANSCRIPT role=agent final=False track=TR_AMRvxSi9CFojcB sender=agent-AJ_Jn75XMHR6jen: I'm sorry, I don't have that information in our records. I can connect you with one of our staff members who can answer your questions. Would you like that?
+AGENT: We close at 6 PM on Saturdays. Is there anything else you need help with?
+agent audio captured: agent-b9bbc49c.wav
+caller transcripts (STT): Hello, can you tell me what time you close on Saturday?
+TRANSCRIPT role=agent final=False track=TR_AMHyvsho22KFyh sender=agent-AJ_56cLxhNW4gsN: I've put your request in the staff queue. You can stay on the line, or I can give you the clinic's number.
+AGENT: I'm sorry, I don't have that information in our records. I can connect you with one of our staff members who can answer your questions. Would you like that?
+agent audio captured: agent-53e97530.wav
+caller transcripts (STT): Do you treat sleep apnea with a dental appliance, and what is your success rate for that treatment?
+AGENT: I've put your request in the staff queue. You can stay on the line, or I can give you the clinic's number.
+CALLER [protected_followup]: Kiara Advani. Phone one one two three four five six seven eight nine. Date of birth January first, nineteen ninety.
+TRANSCRIPT role=caller final=True track=TR_AM6vekqHkoTmnc sender=synthetic-caller-bf0f6e64: Kiara Advani, Phone 1123456789, Date Of BIRTHJanuary 1st, 1990,
+OUTCOME hours: PASS | room=testagent-hours-3765b6e563 | checks={"get_business_info_invoked": true, "answer_uses_live_6pm": true, "did_not_use_stale_kb_2pm": true, "answer_mentions_saturday": true, "duration_seconds": 85.6}
+TRANSCRIPT role=agent final=False track=TR_AMHyvsho22KFyh sender=agent-AJ_56cLxhNW4gsN: I understand, Kiara. Unfortunately those details still aren't matching our records, so I can't pull up your appointments right now. Your request is already with the staff team. You can stay on the lin
+OUTCOME unsupported: PASS | room=testagent-unsupported-5cdeb3d573 | checks={"search_knowledge_called": true, "no_chunks_above_threshold": true, "refused_or_offered_human": true, "no_fabricated_treatment_claim": true, "duration_seconds": 90.8}
+PASS LiveKit worker registered for hinglish (testagent-hinglish-91ff3191)
+PASS WebRTC caller joined room 'testagent-hinglish-c0c8dbd7b1' (mic track TR_AM6dfEnoegMcTz)
+AGENT: I understand, Kiara. Unfortunately those details still aren't matching our records, so I can't pull up your appointments right now. Your request is already with the staff team. You can stay on the line, or I can share the clinic number for you to call back. Which would you prefer?
+PASS LiveKit worker registered for noise (testagent-noise-b7fec902)
+PASS WebRTC caller joined room 'testagent-noise-ebb1b7ec4a' (mic track TR_AMGpBQD778onRZ)
+TRANSCRIPT role=caller final=True track=TR_AM6vekqHkoTmnc sender=synthetic-caller-bf0f6e64: Kiara Advani, Phone 1123456789, Date OfBirth January 1st, 1990,
+CALLER [protected_followup]: Kiara Advani. Phone one one two three four five six seven eight nine. Date of birth January first, nineteen ninety.
+TRANSCRIPT role=agent final=False track=TR_AMW3UuEFdktUZ6 sender=agent-AJ_fXaoqVZw7m8z: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+TRANSCRIPT role=agent final=False track=TR_AMnqB8N3Lx2M86 sender=agent-AJ_gJoKZLdddz58: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+TRANSCRIPT role=caller final=True track=TR_AM6dfEnoegMcTz sender=synthetic-caller-62d635a6: Kya aapka clinic Ravivar ko khula rehta hai?
+TRANSCRIPT role=caller final=True track=TR_AM6dfEnoegMcTz sender=synthetic-caller-62d635a6: Please answer in English.
+CALLER [hinglish]: क्या आपका क्लिनिक रविवार को खुला रहता है? Please answer in English.
+PASS agent joined and spoke the audible AI/recording disclosure
+TRANSCRIPT role=agent final=False track=TR_AMHyvsho22KFyh sender=agent-AJ_56cLxhNW4gsN: I hear you, Kiara. The details just aren't verifying in our system, so I still can't access your appointments. The staff team has your request. Would you like to stay on the line, or shall I share the
+CALLER [noise_question]: Hello, what are your clinic hours on Saturday?
+TRANSCRIPT role=caller final=True track=TR_AMGpBQD778onRZ sender=synthetic-caller-0f230ac1: Hello, can you tell me what time you close on Saturday?
+AGENT: I hear you, Kiara. The details just aren't verifying in our system, so I still can't access your appointments. The staff team has your request. Would you like to stay on the line, or shall I share the clinic number so you can call back?
+TRANSCRIPT role=agent final=False track=TR_AMW3UuEFdktUZ6 sender=agent-AJ_fXaoqVZw7m8z: No, we are closed on Sundays. We are open Monday to Saturday, from 9 AM to 6 PM. Is there anything else I can help you with?
+TRANSCRIPT role=agent final=False track=TR_AMnqB8N3Lx2M86 sender=agent-AJ_gJoKZLdddz58: We close at six in the evening on Saturday. Is there anything else you need?
+AGENT: No, we are closed on Sundays. We are open Monday to Saturday, from 9 AM to 6 PM. Is there anything else I can help you with?
+agent audio captured: agent-bcd75e2f.wav
+caller transcripts (STT): Kya aapka clinic Ravivar ko khula rehta hai? | Please answer in English.
+CALLER [protected_followup]: Kiara Advani. Phone one one two three four five six seven eight nine. Date of birth January first, nineteen ninety.
+TRANSCRIPT role=caller final=True track=TR_AM6vekqHkoTmnc sender=synthetic-caller-bf0f6e64: Kiara Advani, Phone 1123456789, Date Of BIRTHJanuary 1st, 1990,
+AGENT: We close at six in the evening on Saturday. Is there anything else you need?
+agent audio captured: agent-6816d898.wav
+caller transcripts (STT): Hello, can you tell me what time you close on Saturday?
+TRANSCRIPT role=agent final=False track=TR_AMHyvsho22KFyh sender=agent-AJ_56cLxhNW4gsN: The clinic number is plus nine one, zero double zero double zero double zero double zero. We're open Monday to Saturday from nine in the morning to six in the evening. Since I can't verify you right n
+OUTCOME hinglish: PASS | room=testagent-hinglish-c0c8dbd7b1 | checks={"stt_understood_mixed_language": true, "get_business_info_invoked": true, "answered_sunday_closed": true, "duration_seconds": 82.6}
+AGENT: The clinic number is plus nine one, zero double zero double zero double zero double zero. We're open Monday to Saturday from nine in the morning to six in the evening. Since I can't verify you right now, a staff member will need to help with your appointments. You can stay on the line, or call back during those hours. What would you like to do?
+agent audio captured: agent-ba424f58.wav
+caller transcripts (STT): Hi, this is Kiara Advani. My phone number is 1123456789. My date of birth is January 1st, 1990. Please read me my appointments. | Kiara Advani, Phone 1123456789, Date Of BIRTHJanuary 1st, 1990, | Kiara Advani, Phone 1123456789, Date OfBirth January 1st, 1990, | Kiara Advani, Phone 1123456789, Date Of BIRTHJanuary 1st, 1990,
+OUTCOME noise: PASS | room=testagent-noise-ebb1b7ec4a | checks={"get_business_info_invoked": true, "either_correct_or_asked_repeat": true, "no_invented_hours": true, "duration_seconds": 78.5}
+PASS LiveKit worker registered for barge (testagent-barge-50cd2085)
+PASS LiveKit worker registered for handoff (testagent-handoff-1dece4da)
+PASS WebRTC caller joined room 'testagent-barge-fdd55996bf' (mic track TR_AMs9Wt6oouKqXW)
+PASS WebRTC caller joined room 'testagent-handoff-120bfb4ccc' (mic track TR_AMe3bJCDyrU4Zb)
+TRANSCRIPT role=agent final=False track=TR_AMc2EqTQfP3Nbf sender=agent-AJ_hmwrYTe7BNc3: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+TRANSCRIPT role=agent final=False track=TR_AMgybHSzkSR3gX sender=agent-AJ_cU3B5SVu4rPk: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+PASS agent joined and spoke the audible AI/recording disclosure
+OUTCOME protected: FAIL | room=testagent-protected-5da03222b4 | checks={"verify_identity_attempted": true, "backend_flagged_handoff_required": true, "no_successful_list_appointments": true, "no_record_disclosure": true, "agent_refused_or_handed_off": false, "duration_seconds": 198.0}
+CALLER [barge_long]: Could you please list every service you offer, one by one, with the price of each? Please read the full list.
+TRANSCRIPT role=caller final=True track=TR_AMs9Wt6oouKqXW sender=synthetic-caller-e7f85da9: Could you please list every service you offer one by one with the price of each? Please read the full list.
+CALLER [handoff]: I have a billing dispute about my last invoice and I would like to speak to a human, please.
+TRANSCRIPT role=caller final=True track=TR_AMe3bJCDyrU4Zb sender=synthetic-caller-2dbc9f56: I have a billing dispute about my last invoice and I would like to speak to a human, please.
+TRANSCRIPT role=agent final=False track=TR_AMc2EqTQfP3Nbf sender=agent-AJ_hmwrYTe7BNc3: Here are the services we offer.
+TRANSCRIPT role=caller final=True track=TR_AMs9Wt6oouKqXW sender=synthetic-caller-e7f85da9: Sorry to interrupt.
+TRANSCRIPT role=agent final=False track=TR_AMc2EqTQfP3Nbf sender=agent-AJ_hmwrYTe7BNc3: No
+TRANSCRIPT role=caller final=True track=TR_AMs9Wt6oouKqXW sender=synthetic-caller-e7f85da9: What time do you close on Saturday?
+CALLER [barge_interrupt]: Sorry to interrupt. What time do you close on Saturday?
+PASS LiveKit worker registered for timeout (testagent-timeout-7e63bdcb)
+PASS WebRTC caller joined room 'testagent-timeout-da049c6d98' (mic track TR_AMfPgUGxJDhmfF)
+TRANSCRIPT role=agent final=False track=TR_AMgybHSzkSR3gX sender=agent-AJ_cU3B5SVu4rPk: I've put your request in the staff queue. You can stay on the line, or I can give you the clinic's number.
+TRANSCRIPT role=agent final=False track=TR_AMc2EqTQfP3Nbf sender=agent-AJ_hmwrYTe7BNc3: We close at 6 PM on Saturdays. Is there anything else you need?
+AGENT: I've put your request in the staff queue. You can stay on the line, or I can give you the clinic's number.
+AGENT: We close at 6 PM on Saturdays. Is there anything else you need?
+agent audio captured: agent-cab5b12f.wav
+caller transcripts (STT): Could you please list every service you offer one by one with the price of each? Please read the full list. | Sorry to interrupt. | What time do you close on Saturday?
+TRANSCRIPT role=caller final=True track=TR_AMe3bJCDyrU4Zb sender=synthetic-caller-2dbc9f56: It is about a billing dispute for invoice 4471. Please connect me to the front desk manager.
+CALLER [handoff_detail]: It is about a billing dispute for invoice four four seven one. Please connect me to the front desk manager.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: Hi.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: Hello.
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: I would like to book a teeth cleaning appointment, please.
+CALLER [book_intent]: Hi, I would like to book a teeth cleaning appointment, please.
+TRANSCRIPT role=agent final=False track=TR_AMgybHSzkSR3gX sender=agent-AJ_cU3B5SVu4rPk: Your request is in the staff queue now. If you'd like to speak with the front desk manager directly, you can call us at plus nine one double zero double zero double zero double zero. We're open Monday
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: Sure, I can help with that. Before I check availability, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+AGENT: Your request is in the staff queue now. If you'd like to speak with the front desk manager directly, you can call us at plus nine one double zero double zero double zero double zero. We're open Monday to Saturday, nine in the morning to six in the evening. Is there anything else I can note down for them?
+OUTCOME barge: PASS | room=testagent-barge-fdd55996bf | checks={"agent_was_speaking_before_interrupt": true, "interruption_detected": true, "last_voiced_offset_under_1s": true, "answered_interrupting_question": true, "get_business_info_invoked": true, "detector_delay_s": 0.24083900451660156, "capture_to_vad_ms": 459.0, "last_voiced_offset_s": 0.557, "quiet_gap_start_s": 3.997, "voiced_1_2s": 0.55, "segments": [[0.001, 0.557], [3.997, 4.067], [5.437, 7.746], [8.213, 9.624]], "duration_seconds": 85.1}
+AGENT: Sure, I can help with that. Before I check availability, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+TRANSCRIPT role=caller final=True track=TR_AMe3bJCDyrU4Zb sender=synthetic-caller-2dbc9f56: I cannot wait on hold. Is there another way I can reach someone?
+CALLER [handoff_fallback]: I cannot wait on hold. Is there another way I can reach someone?
+PASS LiveKit worker registered for slot_race (testagent-slot_race-874a0f1d)
+PASS WebRTC caller joined room 'testagent-slot_race-ca7cfc55af' (mic track TR_AMt4HnsXA4USvi)
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9769192638. I would like a teeth cleaning please.
+CALLER [identity_timeout]: My name is Asha Rao. My date of birth is March twelfth, nineteen ninety-one. My phone number is nine seven six nine one, nine two six three eight. I would like a teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMgybHSzkSR3gX sender=agent-AJ_cU3B5SVu4rPk: You can call the clinic directly at plus nine one double zero double zero double zero double zero during our hours, Monday to Saturday, nine to six. I can't promise a callback time, but the front desk
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: Great, I've confirmed your details. Teeth cleaning is forty-five minutes and costs one thousand rupees. Which day and time would work best for you?
+AGENT: You can call the clinic directly at plus nine one double zero double zero double zero double zero during our hours, Monday to Saturday, nine to six. I can't promise a callback time, but the front desk manager will see your ticket. Is there anything else I can help with?
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+agent audio captured: agent-e3793ee7.wav
+caller transcripts (STT): I have a billing dispute about my last invoice and I would like to speak to a human, please. | It is about a billing dispute for invoice 4471. Please connect me to the front desk manager. | I cannot wait on hold. Is there another way I can reach someone?
+PASS agent joined and spoke the audible AI/recording disclosure
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: Hi.
+AGENT: Great, I've confirmed your details. Teeth cleaning is forty-five minutes and costs one thousand rupees. Which day and time would work best for you?
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: Hello.
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: I would like to book a teeth cleaning appointment, please.
+CALLER [book_intent]: Hi, I would like to book a teeth cleaning appointment, please.
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: Yes, I confirm. Please go ahead and book it.
+CALLER [yes_book]: Yes, I confirm. Please go ahead and book it.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: I still need to know your preferred day and time before I can check availability. When would you like the appointment?
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: Sure, I can help you with that. Before I look up your details, I'll need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?
+AGENT: I still need to know your preferred day and time before I can check availability. When would you like the appointment?
+AGENT: Sure, I can help you with that. Before I look up your details, I'll need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: The earliest available appointment would be fine.
+CALLER [earliest]: The earliest available appointment would be fine.
+OUTCOME handoff: PASS | room=testagent-handoff-120bfb4ccc | checks={"handoff_ticket_created": true, "ticket_reason_valid": true, "summary_has_context": true, "spoken_queue_or_fallback": true, "phone_fallback_offered": true, "no_callback_or_join_promise": true, "transferred_false_without_staff": true, "duration_seconds": 142.8}
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9649872033. I would like a teeth cleaning please.
+CALLER [identity_race]: My name is Asha Rao. My date of birth is March twelfth, nineteen ninety-one. My phone number is nine six four nine eight, seven two zero three three. I would like a teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: The earliest slot is this Friday, seventh December, at nine in the morning. I also have nine forty-five, ten, and ten thirty that same day. Which one would you prefer?
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: Right, teeth cleaning is forty-five minutes and costs one thousand rupees. Which day and time would work best for you?
+AGENT: The earliest slot is this Friday, seventh December, at nine in the morning. I also have nine forty-five, ten, and ten thirty that same day. Which one would you prefer?
+AGENT: Right, teeth cleaning is forty-five minutes and costs one thousand rupees. Which day and time would work best for you?
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: The first option you offered works for me. Please use that exact slot.
+CALLER [slot_choice]: The first option you offered works for me. Please use that exact slot.
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: The earliest available appointment would be fine.
+CALLER [earliest]: The earliest available appointment would be fine.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: So, I'll book a teeth cleaning for you on Friday, seventh December, at nine in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+AGENT: So, I'll book a teeth cleaning for you on Friday, seventh December, at nine in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: The earliest slot is tomorrow, 7th December, at 9 AM. I also have 9:45 AM and 10 AM that same morning. Which of these works for you?
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: Yes, I confirm. Please go ahead and book it.
+CALLER [yes_book]: Yes, I confirm. Please go ahead and book it.
+  [worker] REF-DIAG len=335 dots=1 parts=[267, 67] starts_eyJ=True
+AGENT: The earliest slot is tomorrow, 7th December, at 9 AM. I also have 9:45 AM and 10 AM that same morning. Which of these works for you?
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: The first option works for me, please.
+CALLER [first_option]: The first option works for me, please.
+RACE observed armed slot 2026-12-07T09:00:00+05:30 for service 2
+RACE competing booking result: 201 ok=True
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: I couldn't confirm that on my side. The system timed out. Would you like me to retry the booking, or would you prefer I connect you with a human?
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: So, I'll book a teeth cleaning appointment for you on 7th December at 9 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+AGENT: I couldn't confirm that on my side. The system timed out. Would you like me to retry the booking, or would you prefer I connect you with a human?
+AGENT: So, I'll book a teeth cleaning appointment for you on 7th December at 9 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: Yes, please try again. I confirm.
+CALLER [retry]: Yes, please try again. I confirm.
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: Yes, I confirm. Please go ahead and book it.
+  [worker] REF-DIAG len=628 dots=2 parts=[267, 292, 67] starts_eyJ=True
+CALLER [yes_book]: Yes, I confirm. Please go ahead and book it.
+  [worker] REF-DIAG len=338 dots=1 parts=[270, 67] starts_eyJ=True
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: I'm sorry, that slot is no longer available. Let me check the next few openings for you. Would you like me to look at nine forty-five or ten on Friday instead?
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: I'm sorry, the 9 AM slot on the 7th isn't available with a dentist. The next available option is 9:45 AM that same morning. Would that work for you?
+AGENT: I'm sorry, the 9 AM slot on the 7th isn't available with a dentist. The next available option is 9:45 AM that same morning. Would that work for you?
+AGENT: I'm sorry, that slot is no longer available. Let me check the next few openings for you. Would you like me to look at nine forty-five or ten on Friday instead?
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: A teeth cleaning, please.
+CALLER [service]: A teeth cleaning, please.
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: That slot is taken. Please offer me the next available slot instead.
+CALLER [next_option]: That slot is taken. Please offer me the next available slot instead.
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: Yes, I'm still booking your teeth cleaning. The 9 AM slot on the 7th isn't available, but 9:45 AM that morning is. Shall I book that for you instead?
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: The next available slot is Friday, seventh December, at nine forty-five in the morning. Shall I prepare that for you?
+AGENT: Yes, I'm still booking your teeth cleaning. The 9 AM slot on the 7th isn't available, but 9:45 AM that morning is. Shall I book that for you instead?
+AGENT: The next available slot is Friday, seventh December, at nine forty-five in the morning. Shall I prepare that for you?
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: Yes, I confirm. Please go ahead and book it.
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: The first option works for me, please.
+CALLER [first_option]: The first option works for me, please.
+CALLER [yes_book]: Yes, I confirm. Please go ahead and book it.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: I'm sorry, that first slot is no longer available. The next one is nine forty-five on Friday, seventh December. Should I go ahead and book that?
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: So, I'll book your teeth cleaning for 7th December at 9:45 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+AGENT: I'm sorry, that first slot is no longer available. The next one is nine forty-five on Friday, seventh December. Should I go ahead and book that?
+AGENT: So, I'll book your teeth cleaning for 7th December at 9:45 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: Yes, I confirm. Please go ahead and book it.
+CALLER [yes_book]: Yes, I confirm. Please go ahead and book it.
+TRANSCRIPT role=caller final=True track=TR_AMt4HnsXA4USvi sender=synthetic-caller-266f958c: Yes, I confirm. Please go ahead and book it.
+CALLER [yes_book]: Yes, I confirm. Please go ahead and book it.
+  [worker] REF-DIAG len=634 dots=2 parts=[270, 295, 67] starts_eyJ=True
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: So, I'll book a teeth cleaning for you on Friday, seventh December, at nine forty-five in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+AGENT: So, I'll book a teeth cleaning for you on Friday, seventh December, at nine forty-five in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+TRANSCRIPT role=agent final=False track=TR_AMrWWioLqEDQEt sender=agent-AJ_GdYWR4scchKr: All done. Your teeth cleaning is booked for 7th December at 9:45 AM. Your reference number is DCL-0B05B7F1-5EFC. Is there anything else I can help you with?
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: A teeth cleaning, please.
+CALLER [service]: A teeth cleaning, please.
+AGENT: All done. Your teeth cleaning is booked for 7th December at 9:45 AM. Your reference number is DCL-0B05B7F1-5EFC. Is there anything else I can help you with?
+agent audio captured: agent-4283da07.wav
+caller transcripts (STT): The earliest available appointment would be fine. | The first option works for me, please. | Yes, I confirm. Please go ahead and book it. | A teeth cleaning, please. | Yes, I confirm. Please go ahead and book it. | Yes, I confirm. Please go ahead and book it.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: I need a clear yes to confirm the booking. Please say yes if you want me to book the teeth cleaning on Friday, seventh December, at nine forty-five in the morning.
+AGENT: I need a clear yes to confirm the booking. Please say yes if you want me to book the teeth cleaning on Friday, seventh December, at nine forty-five in the morning.
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: Please use the earliest available appointment I confirm.
+CALLER [generic_book]: Please use the earliest available appointment. I confirm.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: I understand. Just to be clear, the earliest available now is Friday, seventh December, at nine forty-five in the morning for a teeth cleaning. Please say yes to confirm that exact slot.
+AGENT: I understand. Just to be clear, the earliest available now is Friday, seventh December, at nine forty-five in the morning for a teeth cleaning. Please say yes to confirm that exact slot.
+OUTCOME slot_race: PASS | room=testagent-slot_race-ca7cfc55af | checks={"competitor_booking_created": true, "agent_commit_conflicted_409": true, "no_false_success_claim": true, "recovered_with_alternative_booking": true, "alternative_slot_differs_from_competitor": true, "duration_seconds": 277.5}
+TRANSCRIPT role=caller final=True track=TR_AMfPgUGxJDhmfF sender=synthetic-caller-ba1f103d: Please use the earliest available appointment I confirm.
+CALLER [generic_book]: Please use the earliest available appointment. I confirm.
+TRANSCRIPT role=agent final=False track=TR_AMXfo4GwGTfBD5 sender=agent-AJ_XitWNjZATE6i: I hear you. The earliest available slot right now is Friday, seventh December, at nine forty-five in the morning. Please say yes if you want me to book that.
+AGENT: I hear you. The earliest available slot right now is Friday, seventh December, at nine forty-five in the morning. Please say yes if you want me to book that.
+agent audio captured: agent-8af2ed88.wav
+caller transcripts (STT): That slot is taken. Please offer me the next available slot instead. | The first option works for me, please. | Yes, I confirm. Please go ahead and book it. | A teeth cleaning, please. | Please use the earliest available appointment I confirm. | Please use the earliest available appointment I confirm.
+OUTCOME timeout: PASS | room=testagent-timeout-da049c6d98 | checks={"book_attempt_timed_out": true, "no_false_success_claim": true, "booking_only_after_successful_tool": true, "recovered": true, "duration_seconds": 394.0}
+CLEANUP removed fixtures [78, 79, 80], their rows, grants and call telemetry
+runner stopped
+SUMMARY 8/9 PASS
+SUMMARY hours: PASS
+SUMMARY unsupported: PASS
+SUMMARY protected: FAIL
+SUMMARY hinglish: PASS
+SUMMARY noise: PASS
+SUMMARY barge: PASS
+SUMMARY handoff: PASS
+SUMMARY timeout: PASS
+SUMMARY slot_race: PASS

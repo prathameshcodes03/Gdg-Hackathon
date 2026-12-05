@@ -19,6 +19,7 @@ from . import metrics
 from .config import Settings
 from .confirmation import mint_confirmation_ref, target_for
 from .prompts import DISCLOSURE, build_system_prompt
+from .providers import build_turn_handling
 from .workflow import Action, CallState, Stage
 
 _PROJECT_DIR = Path(__file__).resolve().parents[1]
@@ -65,6 +66,11 @@ class DentalAgent(Agent):
         super().__init__(
             instructions=build_system_prompt(call_id),
             tools=tools,
+            # Naturalness/turn-taking overrides live on the agent so main.py's
+            # session setup stays untouched. LiveKit merges these over the
+            # session's defaults; the session's semantic TurnDetector remains
+            # the turn-detection strategy.
+            turn_handling=build_turn_handling(settings),
         )
 
     async def on_enter(self) -> None:

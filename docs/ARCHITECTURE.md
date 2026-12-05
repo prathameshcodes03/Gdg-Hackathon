@@ -1,6 +1,6 @@
-# Architecture — Bright Smile Voice Agent
+# Architecture — Dentora Dental Clinic Voice Agent
 
-Frozen 3 Dec 2026 for the GDG VCET Mini Hackathon. Deadline 4 Dec, 10:30 IST.
+Frozen 3 Dec 2026 for the GDG VCET Mini Hackathon. Submission deadline 5 Dec, 11:59 PM IST.
 
 ## Constraints that shaped it
 
@@ -29,7 +29,7 @@ Frozen 3 Dec 2026 for the GDG VCET Mini Hackathon. Deadline 4 Dec, 10:30 IST.
 ## Runtime
 
 ```
-Browser (React + @livekit/components-react)
+Browser (React + livekit-client)
    │  WebRTC audio
    ▼
 LiveKit Cloud room ──dispatch──▶ Agent worker (Python 1.9.1)
@@ -57,7 +57,7 @@ The agent never imports backend code. The only boundary is the HTTP contract in
 4. FAQ → `search_knowledge`; booking → `verify_identity` → `get_availability` →
    `prepare_action` → caller says yes → `get_confirmation_ref` → MCP mutation.
 5. Mutation success updates `calls.resolved`; failures never produce a success claim.
-6. On hangup, `finish_call` stamps the outcome and sums per-turn cost.
+6. On hangup, the worker saves turn timing and provider-reported usage to Neon.
 
 ## Safety invariants
 
@@ -98,24 +98,30 @@ The agent never imports backend code. The only boundary is the HTTP contract in
 
 | Stage | Target | Mitigation |
 | --- | --- | --- |
-| End-of-turn detection | 300–500 ms | Multimodal turn detector |
-| STT final | ~200–400 ms | Sarvam `stream_type=fast`, 500 ms windows |
+| End-of-turn detection | 300–500 ms | Semantic turn detector with a 220 ms minimum endpointing delay |
+| STT final | ~200–400 ms | Sarvam `stream_type=fast`, 300 ms server silence threshold, clinic vocabulary hints |
 | LLM TTFT | ~250–500 ms | Sarvam `sarvam-105b-conversations`; short context; tools described tightly |
-| Tool call (when needed) | 50–800 ms | Local mock or same-region API; filler phrase above 600 ms |
-| TTS TTFB | ~150–350 ms | Bulbul v4 Flash streaming |
+| Tool call (when needed) | 50–800 ms | Direct clinic gateway requests and pooled Neon database connections |
+| TTS TTFB | ~150–350 ms | Bulbul v4 Flash streams 24 kHz PCM starting at 30 characters |
 | Network | ~100–200 ms | LiveKit Cloud nearest region |
 
 ## Cost model
 
-`cost_inr` per turn = STT minutes × ₹0.49 + TTS chars × ₹0.002 + tokens × LLM rate.
-The metrics constants currently use the Gemini token rates; update them when the
-Sarvam LLM price is fixed.
-`cost_per_resolved_call` = Σ call cost ÷ calls where `resolved = true`
-(backend-confirmed workflow, no transfer). A secondary inclusive number is reported
-separately so the definition is transparent.
+Each call estimate uses Sarvam's reported audio duration, synthesized characters,
+and LLM token usage. The Sarvam rates are ₹0.49/minute for Saaras v4,
+₹0.002/character for Bulbul v4 Flash, and ₹10 uncached input, ₹0.25 cached input,
+and ₹25 output per million conversation-model tokens. The conversation-model
+rates are introductory through 2026. [Sarvam pricing](https://docs.sarvam.ai/api/getting-started/pricing)
 
-Free-credit guardrails: text-mode tests for logic, ~8 audio calls total, terse agent
-turns, and a pre-demo check of the Sarvam balance.
+Cost per resolved call divides the sum of measured call costs by the number of
+measured calls with a backend-confirmed workflow. The estimate excludes
+embeddings, infrastructure and taxes. Turn latency uses the LiveKit interval
+from end of caller speech to first agent audio at the worker, before network
+playout in the browser.
+
+Regression tests exercise confirmation, identity, and fault handling without
+paid speech calls. The recorded runs and measured latency are in
+[challenge verification](CHALLENGE_VERIFICATION.md).
 
 ## Failure matrix
 
@@ -127,7 +133,7 @@ turns, and a pre-demo check of the Sarvam balance.
 | Timeout | Same as 5xx; an exact same-grant same-key retry replays safely |
 | LLM provider throttled | `LLM_PROVIDER=google` or `groq` override; preflight check |
 | Sarvam credit/rate limit | Preflight balance check; reduce audio calls; text demo as last resort |
-| LiveKit integration blocked | 3-hour checkpoint; simplify to the Sarvam plugin path |
+| LiveKit reconnect or call ends | Caller and staff UI surface the connection state, and existing handoff context remains in the queue |
 
 ## Status
 
@@ -144,29 +150,21 @@ Implemented:
   (`0004`); patient DOB and normalized identity keys are additive nullable columns
   (`0005`); confirmation grants are an additive table (`0006`).
 - Neon migrations for both schemas, including pgvector and HNSW.
-- Agent worker: Sarvam STT/TTS + Sarvam LLM wiring (Gemini/Groq overrides),
-  semantic turn detection, fixed disclosure, code-owned confirmation gate, MCP
-  stdio toolset.
+- Agent worker: Sarvam speech recognition, conversation and synthesis, semantic
+  turn detection, adaptive interruption, fixed disclosure, a code-owned
+  confirmation gate, and MCP tools over stdio. Gemini provides the KB embeddings.
 - MCP server: business tools over REST, pgvector knowledge search, tool audit events,
-  resolved/transferred marking.
-- KB (approved clinic content), ingestion script, LiveKit token helper.
+  and backend-confirmed resolution marking.
+- Browser caller and staff console: microphone and transcript over LiveKit,
+  authenticated room tokens, staff handoff queue and takeover, and call history
+  and analytics from Neon. The worker pauses its media when authenticated staff
+  joins and records the transfer once. On hangup it persists each turn's text
+  with its timing, so the staff call detail shows the conversation transcript.
+- KB with approved clinic content and attributed MedQuAD sources, ingestion
+  script, and LiveKit token helper.
 - Contract-complete mock, kept for offline contract tests (identity/confirmation
   enforcement, idempotency, slot races, fault injection).
 
-Verified on the dev machine (Python 3.13, `livekit-agents 1.9.1`): Sarvam STT/TTS,
-Sarvam/Google/Groq LLM constructors, `AgentSession` with `inference.TurnDetector()`, all 11
-MCP tools register, a signed-confirmation booking succeeds end-to-end over MCP
-against the mock, a forged or wrong-target reference is rejected, changed-key and
-stale-grant replays are rejected, and the focused suites pass (full agent suite:
-44 passed, 0 skipped against real PostgreSQL with pgvector; 125 backend tests).
 Anonymous `POST /api/patients` never enrolls or overwrites a DOB on an existing
 record; legacy NULL-DOB patients fail voice verification closed until staff enroll
 them through the ADMIN-only endpoint.
-
-Next, in build order:
-
-1. Verify the LiveKit hello-world audio with Sarvam keys (3-hour checkpoint).
-2. Run the gateway against a seeded Neon database (`make backend`, `make preflight`).
-3. Wire per-turn timings/tokens from LiveKit usage events into `turns`.
-4. Text-mode scenario runner over the real LLM; 3 audio smoke calls.
-5. Demo recording, cost report, README/architecture writeup.

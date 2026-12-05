@@ -6,7 +6,7 @@
  */
 
 export const BRAND = {
-  name: "Dentora",
+  name: "Dentora Dental Clinic",
   tagline: "Smarter Clinics. Happier Patients.",
   shortName: "Dentora",
 };

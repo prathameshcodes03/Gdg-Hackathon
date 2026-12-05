@@ -1,0 +1,21 @@
+{
+  "room": "call-u18-9cbfa68c2825",
+  "ticket": "12",
+  "usage": {
+    "outcome": "transferred",
+    "cost_inr": "0.8554",
+    "stt_audio_ms": 36600,
+    "llm_input_tokens": 9447,
+    "llm_cached_input_tokens": 6880,
+    "llm_output_tokens": 44,
+    "tts_chars": 264
+  },
+  "turns": [
+    {
+      "e2e_latency_ms": 1843,
+      "llm_ttft_ms": 160,
+      "tts_ttfb_ms": 111
+    }
+  ],
+  "fixture_remaining": 0
+}

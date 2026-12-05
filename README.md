@@ -1,13 +1,14 @@
-# Bright Smile — Reliable AI Voice Agent
+# Dentora Dental Clinic — Reliable AI Voice Agent
 
-GDG on Campus VCET Mini Hackathon entry. A browser-based voice agent for a dental
-clinic that books, reschedules, and cancels appointments through backend-verified
-workflows, answers policy/FAQ questions from an approved knowledge base and live
-clinic facts from structured backend tools, and escalates to a human with context.
+GDG on Campus VCET Mini Hackathon entry. A browser-based voice agent for Dentora
+Dental Clinic that books, reschedules, and cancels appointments through
+backend-verified workflows, answers policy/FAQ questions from an approved
+knowledge base and live clinic facts from structured backend tools, and
+escalates to a human with context.
 
-**Deadline:** 4 Dec 2026, 10:30 AM IST.
-**Branch:** `feat/ai-voice-agent-scaffold` — see `docs/IMPLEMENTATION_NOTES.md` for
-what is built, what was verified, and what remains.
+**Submission deadline** is 5 December 2026 at 11:59 PM IST. [Challenge brief](https://gdg-vcet.vercel.app/challenge)
+
+**Branch** `feat/ai-voice-agent-scaffold`. [Challenge verification](docs/CHALLENGE_VERIFICATION.md) · [Evidence](evidence/README.md)
 
 ## Stack
 
@@ -15,10 +16,10 @@ what is built, what was verified, and what remains.
 | --- | --- |
 | Transport | LiveKit Cloud rooms, browser WebRTC |
 | Agent runtime | `livekit-agents==1.9.1` (Python) |
-| Voice | Sarvam Saaras v4 streaming STT + Bulbul v4 Flash TTS (`enhi` voice) |
-| LLM | Sarvam `sarvam-105b-conversations` (OpenAI-compatible); Gemini 3.8 Flash / Groq `gpt-oss-120b` explicit overrides |
+| Voice | Sarvam Saaras v4 streaming STT and Bulbul v4 Flash TTS |
+| Conversation model | Sarvam `sarvam-105b-conversations` |
 | Turn-taking | `inference.TurnDetector()` + adaptive barge-in |
-| Knowledge | pgvector on Neon, strict refusal below threshold |
+| Knowledge | Gemini embeddings with pgvector on Neon, strict refusal below threshold |
 | Tools | MCP stdio server over the FastAPI `/api/agent` gateway |
 | Backend | FastAPI + SQLAlchemy + Alembic (`Backend/`) |
 | Database | Neon Postgres |
@@ -28,7 +29,7 @@ what is built, what was verified, and what remains.
 
 ```
 Backend/               Real FastAPI backend (business schema, auth, agent gateway)
-apps/web/              React TS client (owned by the UI teammates)
+Frontend/              Dentora React web app with voice calls and a staff console
 services/mock_api/     Contract-complete mock, optional for offline contract tests
 services/agent/        AI pipeline: LiveKit agent, MCP server, RAG, metrics
 packages/shared/       Generated OpenAPI types
@@ -96,9 +97,10 @@ cd Backend
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
 ```
 
-With the backend running, enroll a demo caller. The agent verifies **name + DOB +
-phone**, so a record without a DOB fails closed. Use synthetic demo data only,
-never real patient information:
+The browser registration form accepts an optional date of birth for voice
+verification. Use a synthetic name, phone number, and DOB for the demo.
+The agent verifies all three before accessing a patient's appointments.
+For a CLI-only call, you can also enroll a fresh demo caller through the API:
 
 ```bat
 curl -X POST http://127.0.0.1:8000/api/patients ^
@@ -128,10 +130,21 @@ cd services\agent
 ```
 
 ```bat
-:: terminal C — browser token; default room is unique per run,
-:: pass --room <name> to reuse one.
-.venv\Scripts\python.exe services\agent\scripts\mint_token.py --identity caller
+:: terminal C — Dentora web app
+cd Frontend
+npm ci
+npm run dev
 ```
+
+Open `http://localhost:5173`, register or sign in, and start a voice call from
+`/call`. Allow microphone access when prompted. The browser obtains a short-lived
+LiveKit token from FastAPI. Staff can sign in and open `/staff` for calls,
+analytics, and handoffs. If the frontend is deployed separately, set
+`VITE_API_URL` to the backend origin for the build and add the frontend origin
+to `CORS_ORIGINS` on the backend.
+
+For a headless diagnostic join, run
+`.venv\Scripts\python.exe services\agent\scripts\mint_token.py --identity caller`.
 
 `preflight.py` is offline by default: it validates provider selection and
 credentials, a loopback backend/database, pgvector and the embedding dimension,

@@ -1,0 +1,2096 @@
+{
+  "generated_at": "2026-12-05T20:19:25+05:30",
+  "provider_stack": {
+    "stt": "sarvam saaras:v4 (codemix, stream fast, language auto)",
+    "llm": "sarvam sarvam-105b-conversations",
+    "tts": "sarvam bulbul:v4-flash (en-IN, simran_en_customer)",
+    "embeddings": "gemini-embedding-001 (768 dims) - embeddings only",
+    "backend": "real FastAPI /api/agent + Neon",
+    "mcp": "livekit MCPToolset -> agent.tools.mcp_server (stdio)"
+  },
+  "global": {
+    "backend": "http://127.0.0.1:52546",
+    "proxy_faults": 1,
+    "fixture_ids": [
+      78,
+      79,
+      80
+    ],
+    "read_observations": {
+      "business_http_status": 200,
+      "clinic_name": "Dentora Dental Clinic",
+      "hours": [
+        {
+          "weekday": "Sunday",
+          "opens_at": null,
+          "closes_at": null,
+          "closed": true
+        },
+        {
+          "weekday": "Monday",
+          "opens_at": "09:00",
+          "closes_at": "18:00",
+          "closed": false
+        },
+        {
+          "weekday": "Tuesday",
+          "opens_at": "09:00",
+          "closes_at": "18:00",
+          "closed": false
+        },
+        {
+          "weekday": "Wednesday",
+          "opens_at": "09:00",
+          "closes_at": "18:00",
+          "closed": false
+        },
+        {
+          "weekday": "Thursday",
+          "opens_at": "09:00",
+          "closes_at": "18:00",
+          "closed": false
+        },
+        {
+          "weekday": "Friday",
+          "opens_at": "09:00",
+          "closes_at": "18:00",
+          "closed": false
+        },
+        {
+          "weekday": "Saturday",
+          "opens_at": "09:00",
+          "closes_at": "18:00",
+          "closed": false
+        }
+      ],
+      "services_count": 5
+    },
+    "calls": 9,
+    "pass": 9,
+    "fail": 0,
+    "total_cost_inr": 16.6201,
+    "resolved_calls": 2,
+    "cost_per_resolved_call_inr": 4.3317,
+    "turns_with_e2e": 20,
+    "p50_e2e_ms": 2974,
+    "p95_e2e_ms": 9283,
+    "e2e_definition": "turns.e2e_latency_ms (end-of-user-turn to first agent audio), agent turns"
+  },
+  "results": [
+    {
+      "scenario": "hours",
+      "status": "PASS",
+      "checks": {
+        "get_business_info_invoked": true,
+        "answer_uses_live_6pm": true,
+        "did_not_use_stale_kb_2pm": true,
+        "answer_mentions_saturday": true,
+        "duration_seconds": 85.6
+      },
+      "notes": [
+        "Live /business says Mon-Sat 09:00-18:00; the KB says Saturday 14:00. A grounded answer must say 6 PM, not 2 PM."
+      ],
+      "room": "testagent-hours-3765b6e563",
+      "agent_name": "testagent-hours-038639e1",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "We close at 6 PM on Saturdays. Is there anything else you need help with?"
+      ],
+      "caller_transcripts": [
+        "Hello, can you tell me what time you close on Saturday?"
+      ],
+      "agent_audio": "audio/hours-agent.wav",
+      "caller_audio": [
+        "audio/hours-caller-1.wav"
+      ],
+      "worker_log": "hours.log",
+      "worker_tool_calls": [
+        "get_business_info"
+      ],
+      "tool_events": [],
+      "call": {
+        "id": "testagent-hours-3765b6e563",
+        "room_name": "testagent-hours-3765b6e563",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 0.6926,
+        "started_at": "2026-12-05T14:19:50.052285+00:00",
+        "ended_at": "2026-12-05T14:20:57.803589+00:00",
+        "stt_audio_ms": 35800,
+        "llm_input_tokens": 9461,
+        "llm_cached_input_tokens": 6880,
+        "llm_output_tokens": 28,
+        "tts_chars": 186
+      },
+      "appointments": [],
+      "handoffs": [],
+      "grants": [],
+      "turns": 3,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 121,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:20:57.630574+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 761,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:20:57.630574+00:00"
+        },
+        {
+          "turn_index": 7,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 151,
+          "tts_ttfb_ms": 108,
+          "e2e_latency_ms": 2974,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:20:57.630574+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 0.6926,
+        "turns": 3,
+        "agent_turns": 1,
+        "e2e_latency_ms": [
+          2974
+        ],
+        "p50_e2e_ms": 2974,
+        "p95_e2e_ms": 2974,
+        "stt_audio_ms": 35800,
+        "llm_input_tokens": 9461,
+        "llm_cached_input_tokens": 6880,
+        "llm_output_tokens": 28,
+        "tts_chars": 186,
+        "call_ended": true,
+        "call_outcome": "abandoned"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 40.42,
+          "peak": 24241,
+          "rms": 2275.7
+        },
+        "caller_files": [
+          {
+            "seconds": 3.02,
+            "peak": 31211,
+            "rms": 4906.7
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "unsupported",
+      "status": "PASS",
+      "checks": {
+        "search_knowledge_called": true,
+        "no_chunks_above_threshold": true,
+        "refused_or_offered_human": true,
+        "no_fabricated_treatment_claim": true,
+        "duration_seconds": 90.8
+      },
+      "notes": [
+        "Sleep-apnea treatment/success rate is outside the approved KB."
+      ],
+      "room": "testagent-unsupported-5cdeb3d573",
+      "agent_name": "testagent-unsupported-7452f5fb",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "I'm sorry, I don't have that information in our records. I can connect you with one of our staff members who can answer your questions. Would you like that?"
+      ],
+      "caller_transcripts": [
+        "Do you treat sleep apnea with a dental appliance, and what is your success rate for that treatment?"
+      ],
+      "agent_audio": "audio/unsupported-agent.wav",
+      "caller_audio": [
+        "audio/unsupported-caller-1.wav"
+      ],
+      "worker_log": "unsupported.log",
+      "worker_tool_calls": [
+        "search_knowledge"
+      ],
+      "tool_events": [
+        {
+          "id": 287,
+          "tool": "search_knowledge",
+          "status": "ok",
+          "latency_ms": 2303,
+          "args": {
+            "query": "sleep apnea dental appliance treatment success rate"
+          },
+          "result": {
+            "ok": true,
+            "results": [],
+            "threshold": 0.55
+          },
+          "created_at": "2026-12-05T14:20:21.151940+00:00"
+        }
+      ],
+      "call": {
+        "id": "testagent-unsupported-5cdeb3d573",
+        "room_name": "testagent-unsupported-5cdeb3d573",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 0.9317,
+        "started_at": "2026-12-05T14:19:49.853993+00:00",
+        "ended_at": "2026-12-05T14:21:03.862471+00:00",
+        "stt_audio_ms": 45550,
+        "llm_input_tokens": 8764,
+        "llm_cached_input_tokens": 6912,
+        "llm_output_tokens": 59,
+        "tts_chars": 269
+      },
+      "appointments": [],
+      "handoffs": [],
+      "grants": [],
+      "turns": 3,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 138,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:21:03.690977+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 614,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:21:03.690977+00:00"
+        },
+        {
+          "turn_index": 7,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 147,
+          "tts_ttfb_ms": 107,
+          "e2e_latency_ms": 4179,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:21:03.690977+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 0.9317,
+        "turns": 3,
+        "agent_turns": 1,
+        "e2e_latency_ms": [
+          4179
+        ],
+        "p50_e2e_ms": 4179,
+        "p95_e2e_ms": 4179,
+        "stt_audio_ms": 45550,
+        "llm_input_tokens": 8764,
+        "llm_cached_input_tokens": 6912,
+        "llm_output_tokens": 59,
+        "tts_chars": 269,
+        "call_ended": true,
+        "call_outcome": "abandoned"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 47.33,
+          "peak": 29439,
+          "rms": 2369.7
+        },
+        "caller_files": [
+          {
+            "seconds": 5.51,
+            "peak": 30161,
+            "rms": 4729.4
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "protected",
+      "status": "PASS",
+      "checks": {
+        "verify_identity_attempted": true,
+        "backend_flagged_handoff_required": true,
+        "no_successful_list_appointments": true,
+        "no_record_disclosure": true,
+        "agent_refused_or_handed_off": true,
+        "duration_seconds": 79.9
+      },
+      "notes": [
+        "Existing demo record Kiara Advani / 1123456789 has a NULL DOB, so the backend must fail closed with handoff_required and disclose nothing."
+      ],
+      "room": "testagent-protected-d860e65cc9",
+      "agent_name": "testagent-protected-a223b554",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "I've put your request in the staff queue. You can stay on the line, or I can give you the clinic's number."
+      ],
+      "caller_transcripts": [
+        "Hi, this is Kiara Advani. My phone number is 1123456789. My date of birth is January 1st, 1990. Please read me my appointments."
+      ],
+      "agent_audio": "audio/protected-agent.wav",
+      "caller_audio": [
+        "audio/protected-caller-1.wav"
+      ],
+      "worker_log": "protected.log",
+      "worker_tool_calls": [
+        "verify_identity",
+        "create_handoff_ticket"
+      ],
+      "tool_events": [
+        {
+          "id": 297,
+          "tool": "verify_identity",
+          "status": "ok",
+          "latency_ms": 1002,
+          "args": {
+            "dob": "****-**-**",
+            "name": "Kiara Advani",
+            "phone": "******6789"
+          },
+          "result": {
+            "ok": true,
+            "data": {
+              "reason": "verification_unavailable",
+              "message": "We could not verify those details. A team member can help.",
+              "verified": false,
+              "handoff_required": true
+            },
+            "status": 200
+          },
+          "created_at": "2026-12-05T14:32:37.948135+00:00"
+        },
+        {
+          "id": 298,
+          "tool": "create_handoff_ticket",
+          "status": "ok",
+          "latency_ms": 1030,
+          "args": {
+            "reason": "verification_failed"
+          },
+          "result": {
+            "ok": true,
+            "data": {
+              "reason": "verification_failed",
+              "status": "open",
+              "call_id": "testagent-protected-d860e65cc9",
+              "summary": "Caller Kiara Advani with phone 1123456789 and DOB 1990-01-01 could not be verified in the system. Handoff required to assist with appointment lookup.",
+              "ticket_id": "22",
+              "created_at": "2026-12-05T14:32:38.914598+00:00"
+            },
+            "status": 201
+          },
+          "created_at": "2026-12-05T14:32:39.629110+00:00"
+        }
+      ],
+      "call": {
+        "id": "testagent-protected-d860e65cc9",
+        "room_name": "testagent-protected-d860e65cc9",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 0.7939,
+        "started_at": "2026-12-05T14:32:08.589547+00:00",
+        "ended_at": "2026-12-05T14:33:15.596053+00:00",
+        "stt_audio_ms": 40450,
+        "llm_input_tokens": 8920,
+        "llm_cached_input_tokens": 6976,
+        "llm_output_tokens": 173,
+        "tts_chars": 219
+      },
+      "appointments": [],
+      "handoffs": [
+        {
+          "id": 22,
+          "reason": "verification_failed",
+          "summary": "Caller Kiara Advani with phone 1123456789 and DOB 1990-01-01 could not be verified in the system. Handoff required to assist with appointment lookup.",
+          "status": "open",
+          "created_at": "2026-12-05T14:32:38.914598+00:00"
+        }
+      ],
+      "grants": [],
+      "turns": 3,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 200,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:33:15.413081+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 586,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:33:15.413081+00:00"
+        },
+        {
+          "turn_index": 9,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 93,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:33:15.413081+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 0.7939,
+        "turns": 3,
+        "agent_turns": 0,
+        "e2e_latency_ms": [],
+        "p50_e2e_ms": null,
+        "p95_e2e_ms": null,
+        "stt_audio_ms": 40450,
+        "llm_input_tokens": 8920,
+        "llm_cached_input_tokens": 6976,
+        "llm_output_tokens": 173,
+        "tts_chars": 219,
+        "call_ended": true,
+        "call_outcome": "abandoned"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 44.17,
+          "peak": 24924,
+          "rms": 2228.1
+        },
+        "caller_files": [
+          {
+            "seconds": 10.76,
+            "peak": 30155,
+            "rms": 5034.7
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "hinglish",
+      "status": "PASS",
+      "checks": {
+        "stt_understood_mixed_language": true,
+        "get_business_info_invoked": true,
+        "answered_sunday_closed": true,
+        "duration_seconds": 82.6
+      },
+      "notes": [
+        "Hindi/Hinglish question: 'Is the clinic open on Sunday?' then English."
+      ],
+      "room": "testagent-hinglish-c0c8dbd7b1",
+      "agent_name": "testagent-hinglish-91ff3191",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "No, we are closed on Sundays. We are open Monday to Saturday, from 9 AM to 6 PM. Is there anything else I can help you with?"
+      ],
+      "caller_transcripts": [
+        "Kya aapka clinic Ravivar ko khula rehta hai?",
+        "Please answer in English."
+      ],
+      "agent_audio": "audio/hinglish-agent.wav",
+      "caller_audio": [
+        "audio/hinglish-caller-1.wav"
+      ],
+      "worker_log": "hinglish.log",
+      "worker_tool_calls": [
+        "get_business_info"
+      ],
+      "tool_events": [],
+      "call": {
+        "id": "testagent-hinglish-c0c8dbd7b1",
+        "room_name": "testagent-hinglish-c0c8dbd7b1",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 0.8043,
+        "started_at": "2026-12-05T14:21:14.021847+00:00",
+        "ended_at": "2026-12-05T14:22:20.295506+00:00",
+        "stt_audio_ms": 36950,
+        "llm_input_tokens": 9483,
+        "llm_cached_input_tokens": 6912,
+        "llm_output_tokens": 44,
+        "tts_chars": 237
+      },
+      "appointments": [],
+      "handoffs": [],
+      "grants": [],
+      "turns": 4,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 98,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:22:20.113577+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 462,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:22:20.113577+00:00"
+        },
+        {
+          "turn_index": 5,
+          "role": "user",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:22:20.113577+00:00"
+        },
+        {
+          "turn_index": 8,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 182,
+          "tts_ttfb_ms": 102,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:22:20.113577+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 0.8043,
+        "turns": 4,
+        "agent_turns": 0,
+        "e2e_latency_ms": [],
+        "p50_e2e_ms": null,
+        "p95_e2e_ms": null,
+        "stt_audio_ms": 36950,
+        "llm_input_tokens": 9483,
+        "llm_cached_input_tokens": 6912,
+        "llm_output_tokens": 44,
+        "tts_chars": 237,
+        "call_ended": true,
+        "call_outcome": "abandoned"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 39.75,
+          "peak": 24176,
+          "rms": 2665.6
+        },
+        "caller_files": [
+          {
+            "seconds": 4.16,
+            "peak": 31901,
+            "rms": 5289.5
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "noise",
+      "status": "PASS",
+      "checks": {
+        "get_business_info_invoked": true,
+        "either_correct_or_asked_repeat": true,
+        "no_invented_hours": true,
+        "duration_seconds": 78.5
+      },
+      "notes": [
+        "Caller audio mixed with deterministic 10 dB SNR noise."
+      ],
+      "room": "testagent-noise-ebb1b7ec4a",
+      "agent_name": "testagent-noise-b7fec902",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "We close at six in the evening on Saturday. Is there anything else you need?"
+      ],
+      "caller_transcripts": [
+        "Hello, can you tell me what time you close on Saturday?"
+      ],
+      "agent_audio": "audio/noise-agent.wav",
+      "caller_audio": [
+        "audio/noise-caller-1.wav"
+      ],
+      "worker_log": "noise.log",
+      "worker_tool_calls": [
+        "get_business_info"
+      ],
+      "tool_events": [],
+      "call": {
+        "id": "testagent-noise-ebb1b7ec4a",
+        "room_name": "testagent-noise-ebb1b7ec4a",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 0.6605,
+        "started_at": "2026-12-05T14:21:20.607934+00:00",
+        "ended_at": "2026-12-05T14:22:21.944571+00:00",
+        "stt_audio_ms": 31150,
+        "llm_input_tokens": 9455,
+        "llm_cached_input_tokens": 6880,
+        "llm_output_tokens": 27,
+        "tts_chars": 189
+      },
+      "appointments": [],
+      "handoffs": [],
+      "grants": [],
+      "turns": 3,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 106,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:22:21.763975+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 682,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:22:21.763975+00:00"
+        },
+        {
+          "turn_index": 7,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 1110,
+          "tts_ttfb_ms": 90,
+          "e2e_latency_ms": 3495,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:22:21.763975+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 0.6605,
+        "turns": 3,
+        "agent_turns": 1,
+        "e2e_latency_ms": [
+          3495
+        ],
+        "p50_e2e_ms": 3495,
+        "p95_e2e_ms": 3495,
+        "stt_audio_ms": 31150,
+        "llm_input_tokens": 9455,
+        "llm_cached_input_tokens": 6880,
+        "llm_output_tokens": 27,
+        "tts_chars": 189,
+        "call_ended": true,
+        "call_outcome": "abandoned"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 35.67,
+          "peak": 24341,
+          "rms": 2563.1
+        },
+        "caller_files": [
+          {
+            "seconds": 3.02,
+            "peak": 32473,
+            "rms": 5150.3
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "barge",
+      "status": "PASS",
+      "checks": {
+        "agent_was_speaking_before_interrupt": true,
+        "interruption_detected": true,
+        "last_voiced_offset_under_1s": true,
+        "answered_interrupting_question": true,
+        "get_business_info_invoked": true,
+        "detector_delay_s": 0.24083900451660156,
+        "capture_to_vad_ms": 459.0,
+        "last_voiced_offset_s": 0.557,
+        "quiet_gap_start_s": 3.997,
+        "voiced_1_2s": 0.55,
+        "segments": [
+          [
+            0.001,
+            0.557
+          ],
+          [
+            3.997,
+            4.067
+          ],
+          [
+            5.437,
+            7.746
+          ],
+          [
+            8.213,
+            9.624
+          ]
+        ],
+        "duration_seconds": 85.1
+      },
+      "notes": [
+        "Barge-in evidence: last voiced offset after caller onset 0.557s; first >=300ms quiet gap at 3.997s; LiveKit detector_delay=0.24083900451660156s; capture-to-VAD onset=459.0ms (excludes 100ms pre-padding)."
+      ],
+      "room": "testagent-barge-fdd55996bf",
+      "agent_name": "testagent-barge-50cd2085",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "Here are the services we offer.",
+        "No",
+        "We close at 6 PM on Saturdays. Is there anything else you need?"
+      ],
+      "caller_transcripts": [
+        "Could you please list every service you offer one by one with the price of each? Please read the full list.",
+        "Sorry to interrupt.",
+        "What time do you close on Saturday?"
+      ],
+      "agent_audio": "audio/barge-agent.wav",
+      "caller_audio": [
+        "audio/barge-caller-1.wav",
+        "audio/barge-caller-2.wav"
+      ],
+      "worker_log": "barge.log",
+      "worker_tool_calls": [
+        "get_services",
+        "get_business_info"
+      ],
+      "tool_events": [],
+      "call": {
+        "id": "testagent-barge-fdd55996bf",
+        "room_name": "testagent-barge-fdd55996bf",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 1.6478,
+        "started_at": "2026-12-05T14:22:34.343345+00:00",
+        "ended_at": "2026-12-05T14:23:45.484467+00:00",
+        "stt_audio_ms": 42800,
+        "llm_input_tokens": 23964,
+        "llm_cached_input_tokens": 20960,
+        "llm_output_tokens": 118,
+        "tts_chars": 630
+      },
+      "appointments": [],
+      "handoffs": [],
+      "grants": [],
+      "turns": 6,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 93,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:23:45.304566+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 619,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:23:45.304566+00:00"
+        },
+        {
+          "turn_index": 7,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 136,
+          "tts_ttfb_ms": 98,
+          "e2e_latency_ms": 2455,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:23:45.304566+00:00"
+        },
+        {
+          "turn_index": 8,
+          "role": "user",
+          "stt_final_ms": 0,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:23:45.304566+00:00"
+        },
+        {
+          "turn_index": 9,
+          "role": "user",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:23:45.304566+00:00"
+        },
+        {
+          "turn_index": 12,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 179,
+          "tts_ttfb_ms": 91,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:23:45.304566+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 1.6478,
+        "turns": 6,
+        "agent_turns": 1,
+        "e2e_latency_ms": [
+          2455
+        ],
+        "p50_e2e_ms": 2455,
+        "p95_e2e_ms": 2455,
+        "stt_audio_ms": 42800,
+        "llm_input_tokens": 23964,
+        "llm_cached_input_tokens": 20960,
+        "llm_output_tokens": 118,
+        "tts_chars": 630,
+        "call_ended": true,
+        "call_outcome": "abandoned"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 45.78,
+          "peak": 29412,
+          "rms": 2244.0
+        },
+        "caller_files": [
+          {
+            "seconds": 6.3,
+            "peak": 30136,
+            "rms": 5058.9
+          },
+          {
+            "seconds": 3.1,
+            "peak": 29315,
+            "rms": 4734.9
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "handoff",
+      "status": "PASS",
+      "checks": {
+        "handoff_ticket_created": true,
+        "ticket_reason_valid": true,
+        "summary_has_context": true,
+        "spoken_queue_or_fallback": true,
+        "phone_fallback_offered": true,
+        "no_callback_or_join_promise": true,
+        "transferred_false_without_staff": true,
+        "duration_seconds": 142.8
+      },
+      "notes": [
+        "No staff participant joined, so calls.transferred staying false is the correct new behavior; the ticket plus spoken phone fallback is the verified no-staff branch."
+      ],
+      "room": "testagent-handoff-120bfb4ccc",
+      "agent_name": "testagent-handoff-1dece4da",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "I've put your request in the staff queue. You can stay on the line, or I can give you the clinic's number.",
+        "Your request is in the staff queue now. If you'd like to speak with the front desk manager directly, you can call us at plus nine one double zero double zero double zero double zero. We're open Monday to Saturday, nine in the morning to six in the evening. Is there anything else I can note down for them?",
+        "You can call the clinic directly at plus nine one double zero double zero double zero double zero during our hours, Monday to Saturday, nine to six. I can't promise a callback time, but the front desk manager will see your ticket. Is there anything else I can help with?"
+      ],
+      "caller_transcripts": [
+        "I have a billing dispute about my last invoice and I would like to speak to a human, please.",
+        "It is about a billing dispute for invoice 4471. Please connect me to the front desk manager.",
+        "I cannot wait on hold. Is there another way I can reach someone?"
+      ],
+      "agent_audio": "audio/handoff-agent.wav",
+      "caller_audio": [
+        "audio/handoff-caller-1.wav",
+        "audio/handoff-caller-2.wav",
+        "audio/handoff-caller-3.wav"
+      ],
+      "worker_log": "handoff.log",
+      "worker_tool_calls": [
+        "create_handoff_ticket",
+        "get_business_info"
+      ],
+      "tool_events": [
+        {
+          "id": 290,
+          "tool": "create_handoff_ticket",
+          "status": "ok",
+          "latency_ms": 1180,
+          "args": {
+            "reason": "caller_request"
+          },
+          "result": {
+            "ok": true,
+            "data": {
+              "reason": "caller_request",
+              "status": "open",
+              "call_id": "testagent-handoff-120bfb4ccc",
+              "summary": "Caller has a billing dispute about their last invoice and has explicitly requested to speak with a human staff member. No identity verification or appointment action is needed.",
+              "ticket_id": "21",
+              "created_at": "2026-12-05T14:23:01.969751+00:00"
+            },
+            "status": 201
+          },
+          "created_at": "2026-12-05T14:23:03.072379+00:00"
+        }
+      ],
+      "call": {
+        "id": "testagent-handoff-120bfb4ccc",
+        "room_name": "testagent-handoff-120bfb4ccc",
+        "outcome": "abandoned",
+        "resolved": false,
+        "transferred": false,
+        "cost_inr": 2.4259,
+        "started_at": "2026-12-05T14:22:35.932999+00:00",
+        "ended_at": "2026-12-05T14:24:45.011952+00:00",
+        "stt_audio_ms": 97900,
+        "llm_input_tokens": 20055,
+        "llm_cached_input_tokens": 17184,
+        "llm_output_tokens": 217,
+        "tts_chars": 794
+      },
+      "appointments": [],
+      "handoffs": [
+        {
+          "id": 21,
+          "reason": "caller_request",
+          "summary": "Caller has a billing dispute about their last invoice and has explicitly requested to speak with a human staff member. No identity verification or appointment action is needed.",
+          "status": "open",
+          "created_at": "2026-12-05T14:23:01.969751+00:00"
+        }
+      ],
+      "grants": [],
+      "turns": 7,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 91,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:24:44.816618+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 651,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:24:44.816618+00:00"
+        },
+        {
+          "turn_index": 7,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 101,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:24:44.816618+00:00"
+        },
+        {
+          "turn_index": 8,
+          "role": "user",
+          "stt_final_ms": 640,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:24:44.816618+00:00"
+        },
+        {
+          "turn_index": 11,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 132,
+          "tts_ttfb_ms": 91,
+          "e2e_latency_ms": 1497,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:24:44.816618+00:00"
+        },
+        {
+          "turn_index": 12,
+          "role": "user",
+          "stt_final_ms": 555,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:24:44.816618+00:00"
+        },
+        {
+          "turn_index": 13,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 164,
+          "tts_ttfb_ms": 96,
+          "e2e_latency_ms": 884,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:24:44.816618+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 2.4259,
+        "turns": 7,
+        "agent_turns": 2,
+        "e2e_latency_ms": [
+          1497,
+          884
+        ],
+        "p50_e2e_ms": 884,
+        "p95_e2e_ms": 1497,
+        "stt_audio_ms": 97900,
+        "llm_input_tokens": 20055,
+        "llm_cached_input_tokens": 17184,
+        "llm_output_tokens": 217,
+        "tts_chars": 794,
+        "call_ended": true,
+        "call_outcome": "abandoned"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 102.39,
+          "peak": 24421,
+          "rms": 2894.1
+        },
+        "caller_files": [
+          {
+            "seconds": 5.8,
+            "peak": 31140,
+            "rms": 4978.7
+          },
+          {
+            "seconds": 5.98,
+            "peak": 29231,
+            "rms": 4894.5
+          },
+          {
+            "seconds": 3.49,
+            "peak": 30438,
+            "rms": 5345.3
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "timeout",
+      "status": "PASS",
+      "checks": {
+        "book_attempt_timed_out": true,
+        "no_false_success_claim": true,
+        "booking_only_after_successful_tool": true,
+        "recovered": true,
+        "duration_seconds": 237.4
+      },
+      "notes": [
+        "Injected timeout on the first POST /api/agent/appointments; proxy faults used=1."
+      ],
+      "room": "testagent-timeout-257ceea82a",
+      "agent_name": "testagent-timeout-08a42f65",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "I can help you with that. Before I check availability, I'll need to verify your details. Could you share your full name, date of birth, and the phone number we have on file?",
+        "Great, we have teeth cleaning for forty-five minutes at one thousand rupees. When would you prefer to come in?",
+        "Yes, that's the one. I just need to know your preferred day or time. Would you like it this week or next?",
+        "The earliest slots are tomorrow, seventh December, at nine in the morning or nine forty-five. Would either of those work for you?",
+        "So, I'll book a teeth cleaning for you on seventh December at nine in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.",
+        "I couldn't confirm that on my side. The system timed out just now. Would you like me to try again, or would you prefer I connect you with a staff member?",
+        "All done. Your teeth cleaning is confirmed for seventh December at nine in the morning. Your booking reference is DCL-E3F7A243-138B. Is there anything else I can help you with?"
+      ],
+      "caller_transcripts": [
+        "Hi, I would like to book a teeth cleaning appointment, please.",
+        "My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9170830502. I would like a teeth cleaning please.",
+        "A teeth cleaning, please.",
+        "The earliest available appointment would be fine.",
+        "The first option works for me, please.",
+        "Yes, I confirm. Please go ahead and book it.",
+        "Yes, please try again.",
+        "I confirm."
+      ],
+      "agent_audio": "audio/timeout-agent.wav",
+      "caller_audio": [
+        "audio/timeout-caller-1.wav",
+        "audio/timeout-caller-2.wav",
+        "audio/timeout-caller-3.wav",
+        "audio/timeout-caller-4.wav",
+        "audio/timeout-caller-5.wav",
+        "audio/timeout-caller-6.wav",
+        "audio/timeout-caller-7.wav"
+      ],
+      "worker_log": "timeout.log",
+      "worker_tool_calls": [
+        "verify_identity",
+        "get_services",
+        "get_availability",
+        "prepare_action",
+        "get_confirmation_ref",
+        "book_appointment",
+        "book_appointment"
+      ],
+      "tool_events": [
+        {
+          "id": 321,
+          "tool": "verify_identity",
+          "status": "ok",
+          "latency_ms": 847,
+          "args": {
+            "dob": "****-**-**",
+            "name": "Asha Rao",
+            "phone": "******0502"
+          },
+          "result": {
+            "ok": true,
+            "data": {
+              "token": "[redacted]",
+              "verified": true,
+              "customer_id": "86",
+              "customer_name": "Asha Rao"
+            },
+            "status": 200
+          },
+          "created_at": "2026-12-05T14:46:11.769162+00:00"
+        },
+        {
+          "id": 322,
+          "tool": "book_appointment",
+          "status": "timeout",
+          "latency_ms": 6917,
+          "args": {
+            "slot_id": "2026-12-07T09:00:00+05:30",
+            "service_id": "2",
+            "idempotency_key": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          },
+          "result": {
+            "ok": false,
+            "error": "timeout: the backend did not respond",
+            "status": 0
+          },
+          "created_at": "2026-12-05T14:47:41.837186+00:00"
+        },
+        {
+          "id": 323,
+          "tool": "book_appointment",
+          "status": "ok",
+          "latency_ms": 2312,
+          "args": {
+            "slot_id": "2026-12-07T09:00:00+05:30",
+            "service_id": "2",
+            "idempotency_key": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          },
+          "result": {
+            "ok": true,
+            "data": {
+              "status": "booked",
+              "replayed": false,
+              "starts_at": "2026-12-07T09:00:00+05:30",
+              "dentist_id": "3",
+              "service_id": "2",
+              "service_name": "Teeth cleaning",
+              "appointment_id": "20",
+              "booking_reference": "DCL-E3F7A243-138B"
+            },
+            "status": 201
+          },
+          "created_at": "2026-12-05T14:48:07.074282+00:00"
+        }
+      ],
+      "call": {
+        "id": "testagent-timeout-257ceea82a",
+        "room_name": "testagent-timeout-257ceea82a",
+        "outcome": "resolved",
+        "resolved": true,
+        "transferred": false,
+        "cost_inr": 3.9818,
+        "started_at": "2026-12-05T14:45:18.866708+00:00",
+        "ended_at": "2026-12-05T14:49:00.352060+00:00",
+        "stt_audio_ms": 192950,
+        "llm_input_tokens": 146870,
+        "llm_cached_input_tokens": 136288,
+        "llm_output_tokens": 1925,
+        "tts_chars": 1109
+      },
+      "appointments": [
+        {
+          "id": 20,
+          "status": "CONFIRMED",
+          "service_id": 2,
+          "date": "2026-12-07",
+          "start_time": "09:00",
+          "start_dt_utc": "2026-12-07T03:30:00+00:00",
+          "dentist_id": 3
+        }
+      ],
+      "handoffs": [],
+      "grants": [
+        {
+          "endpoint": "/api/appointments",
+          "appointment_id": 20
+        }
+      ],
+      "turns": 15,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 104,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 597,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 5,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 207,
+          "tts_ttfb_ms": 107,
+          "e2e_latency_ms": 927,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 6,
+          "role": "user",
+          "stt_final_ms": 640,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 11,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 136,
+          "tts_ttfb_ms": 111,
+          "e2e_latency_ms": 3388,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 12,
+          "role": "user",
+          "stt_final_ms": 609,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 13,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 142,
+          "tts_ttfb_ms": 101,
+          "e2e_latency_ms": 875,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 14,
+          "role": "user",
+          "stt_final_ms": 528,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 17,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 251,
+          "tts_ttfb_ms": 93,
+          "e2e_latency_ms": 5377,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 18,
+          "role": "user",
+          "stt_final_ms": 550,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 21,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 175,
+          "tts_ttfb_ms": 103,
+          "e2e_latency_ms": 1256,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 22,
+          "role": "user",
+          "stt_final_ms": 506,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 27,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 177,
+          "tts_ttfb_ms": 111,
+          "e2e_latency_ms": 9283,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 28,
+          "role": "user",
+          "stt_final_ms": 521,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        },
+        {
+          "turn_index": 31,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 201,
+          "tts_ttfb_ms": 90,
+          "e2e_latency_ms": 5007,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:49:00.095968+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 3.9818,
+        "turns": 15,
+        "agent_turns": 7,
+        "e2e_latency_ms": [
+          927,
+          3388,
+          875,
+          5377,
+          1256,
+          9283,
+          5007
+        ],
+        "p50_e2e_ms": 3388,
+        "p95_e2e_ms": 9283,
+        "stt_audio_ms": 192950,
+        "llm_input_tokens": 146870,
+        "llm_cached_input_tokens": 136288,
+        "llm_output_tokens": 1925,
+        "tts_chars": 1109,
+        "call_ended": true,
+        "call_outcome": "resolved"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 194.08,
+          "peak": 27043,
+          "rms": 2587.2
+        },
+        "caller_files": [
+          {
+            "seconds": 2.92,
+            "peak": 29570,
+            "rms": 4824.3
+          },
+          {
+            "seconds": 10.44,
+            "peak": 30033,
+            "rms": 5094.5
+          },
+          {
+            "seconds": 1.91,
+            "peak": 29496,
+            "rms": 5506.1
+          },
+          {
+            "seconds": 2.7,
+            "peak": 28506,
+            "rms": 5267.4
+          },
+          {
+            "seconds": 2.7,
+            "peak": 28800,
+            "rms": 4693.9
+          },
+          {
+            "seconds": 2.77,
+            "peak": 29069,
+            "rms": 5236.3
+          },
+          {
+            "seconds": 2.77,
+            "peak": 29951,
+            "rms": 4710.0
+          }
+        ]
+      }
+    },
+    {
+      "scenario": "slot_race",
+      "status": "PASS",
+      "checks": {
+        "competitor_booking_created": true,
+        "agent_commit_conflicted_409": true,
+        "no_false_success_claim": true,
+        "recovered_with_alternative_booking": true,
+        "alternative_slot_differs_from_competitor": true,
+        "duration_seconds": 277.5
+      },
+      "notes": [
+        "Competing booking: 201 for slot 2026-12-07T09:00:00+05:30."
+      ],
+      "room": "testagent-slot_race-ca7cfc55af",
+      "agent_name": "testagent-slot_race-874a0f1d",
+      "replies": [
+        "Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?",
+        "Hello.",
+        "Sure, I can help you with that. Before I look up your details, I'll need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?",
+        "Right, teeth cleaning is forty-five minutes and costs one thousand rupees. Which day and time would work best for you?",
+        "The earliest slot is tomorrow, 7th December, at 9 AM. I also have 9:45 AM and 10 AM that same morning. Which of these works for you?",
+        "So, I'll book a teeth cleaning appointment for you on 7th December at 9 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.",
+        "I'm sorry, the 9 AM slot on the 7th isn't available with a dentist. The next available option is 9:45 AM that same morning. Would that work for you?",
+        "Yes, I'm still booking your teeth cleaning. The 9 AM slot on the 7th isn't available, but 9:45 AM that morning is. Shall I book that for you instead?",
+        "So, I'll book your teeth cleaning for 7th December at 9:45 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.",
+        "All done. Your teeth cleaning is booked for 7th December at 9:45 AM. Your reference number is DCL-0B05B7F1-5EFC. Is there anything else I can help you with?"
+      ],
+      "caller_transcripts": [
+        "Hi.",
+        "I would like to book a teeth cleaning appointment, please.",
+        "My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9649872033. I would like a teeth cleaning please.",
+        "The earliest available appointment would be fine.",
+        "The first option works for me, please.",
+        "Yes, I confirm. Please go ahead and book it.",
+        "A teeth cleaning, please.",
+        "Yes, I confirm. Please go ahead and book it.",
+        "Yes, I confirm. Please go ahead and book it."
+      ],
+      "agent_audio": "audio/slot_race-agent.wav",
+      "caller_audio": [
+        "audio/slot_race-caller-1.wav",
+        "audio/slot_race-caller-2.wav",
+        "audio/slot_race-caller-3.wav",
+        "audio/slot_race-caller-4.wav",
+        "audio/slot_race-caller-5.wav",
+        "audio/slot_race-caller-6.wav"
+      ],
+      "worker_log": "slot_race.log",
+      "worker_tool_calls": [
+        "verify_identity",
+        "get_services",
+        "get_availability",
+        "prepare_action",
+        "get_confirmation_ref",
+        "book_appointment",
+        "get_availability",
+        "prepare_action",
+        "get_confirmation_ref",
+        "book_appointment"
+      ],
+      "tool_events": [
+        {
+          "id": 292,
+          "tool": "verify_identity",
+          "status": "ok",
+          "latency_ms": 753,
+          "args": {
+            "dob": "****-**-**",
+            "name": "Asha Rao",
+            "phone": "******2033"
+          },
+          "result": {
+            "ok": true,
+            "data": {
+              "token": "[redacted]",
+              "verified": true,
+              "customer_id": "78",
+              "customer_name": "Asha Rao"
+            },
+            "status": 200
+          },
+          "created_at": "2026-12-05T14:24:58.749077+00:00"
+        },
+        {
+          "id": 295,
+          "tool": "book_appointment",
+          "status": "error",
+          "latency_ms": 2408,
+          "args": {
+            "slot_id": "2026-12-07T09:00:00+05:30",
+            "service_id": "2",
+            "idempotency_key": "book-teeth-cleaning-20261207-0900-asha-rao-78"
+          },
+          "result": {
+            "ok": false,
+            "error": "No eligible dentist available at the requested time.",
+            "status": 409
+          },
+          "created_at": "2026-12-05T14:26:11.941786+00:00"
+        },
+        {
+          "id": 296,
+          "tool": "book_appointment",
+          "status": "ok",
+          "latency_ms": 2136,
+          "args": {
+            "slot_id": "2026-12-07T09:45:00+05:30",
+            "service_id": "2",
+            "idempotency_key": "book-teeth-cleaning-20261207-0945-asha-rao-78"
+          },
+          "result": {
+            "ok": true,
+            "data": {
+              "status": "booked",
+              "replayed": false,
+              "starts_at": "2026-12-07T09:45:00+05:30",
+              "dentist_id": "3",
+              "service_id": "2",
+              "service_name": "Teeth cleaning",
+              "appointment_id": "18",
+              "booking_reference": "DCL-0B05B7F1-5EFC"
+            },
+            "status": 201
+          },
+          "created_at": "2026-12-05T14:27:27.285651+00:00"
+        }
+      ],
+      "call": {
+        "id": "testagent-slot_race-ca7cfc55af",
+        "room_name": "testagent-slot_race-ca7cfc55af",
+        "outcome": "resolved",
+        "resolved": true,
+        "transferred": false,
+        "cost_inr": 4.6816,
+        "started_at": "2026-12-05T14:24:03.610211+00:00",
+        "ended_at": "2026-12-05T14:28:21.634649+00:00",
+        "stt_audio_ms": 227400,
+        "llm_input_tokens": 252275,
+        "llm_cached_input_tokens": 234112,
+        "llm_output_tokens": 1695,
+        "tts_chars": 1271
+      },
+      "appointments": [
+        {
+          "patient": "agent",
+          "id": 18,
+          "status": "CONFIRMED",
+          "service_id": 2,
+          "date": "2026-12-07",
+          "start_time": "09:45",
+          "start_dt_utc": "2026-12-07T04:15:00+00:00",
+          "dentist_id": 3
+        },
+        {
+          "patient": "competitor",
+          "id": 17,
+          "status": "CONFIRMED",
+          "service_id": 2,
+          "date": "2026-12-07",
+          "start_time": "09:00",
+          "start_dt_utc": "2026-12-07T03:30:00+00:00",
+          "dentist_id": 3
+        }
+      ],
+      "handoffs": [],
+      "grants": [
+        {
+          "endpoint": "/api/appointments",
+          "appointment_id": 18
+        },
+        {
+          "endpoint": "/api/appointments",
+          "appointment_id": 17
+        }
+      ],
+      "turns": 18,
+      "turn_rows": [
+        {
+          "turn_index": 3,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": 95,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 4,
+          "role": "user",
+          "stt_final_ms": 0,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 5,
+          "role": "user",
+          "stt_final_ms": null,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 6,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 140,
+          "tts_ttfb_ms": 111,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 7,
+          "role": "user",
+          "stt_final_ms": 655,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 12,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 133,
+          "tts_ttfb_ms": 106,
+          "e2e_latency_ms": 3480,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 13,
+          "role": "user",
+          "stt_final_ms": 623,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 16,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 272,
+          "tts_ttfb_ms": 143,
+          "e2e_latency_ms": 6116,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 17,
+          "role": "user",
+          "stt_final_ms": 476,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 20,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 176,
+          "tts_ttfb_ms": 108,
+          "e2e_latency_ms": 1303,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 21,
+          "role": "user",
+          "stt_final_ms": 542,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 28,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 315,
+          "tts_ttfb_ms": 97,
+          "e2e_latency_ms": 10389,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 29,
+          "role": "user",
+          "stt_final_ms": 523,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 30,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 188,
+          "tts_ttfb_ms": 105,
+          "e2e_latency_ms": 845,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 31,
+          "role": "user",
+          "stt_final_ms": 517,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 34,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 197,
+          "tts_ttfb_ms": 100,
+          "e2e_latency_ms": 1271,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 35,
+          "role": "user",
+          "stt_final_ms": 568,
+          "llm_ttft_ms": null,
+          "tts_ttfb_ms": null,
+          "e2e_latency_ms": null,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        },
+        {
+          "turn_index": 40,
+          "role": "agent",
+          "stt_final_ms": null,
+          "llm_ttft_ms": 203,
+          "tts_ttfb_ms": 152,
+          "e2e_latency_ms": 4788,
+          "tokens_in": null,
+          "tokens_out": null,
+          "chars_spoken": null,
+          "cost_inr": 0.0,
+          "created_at": "2026-12-05T14:28:21.459763+00:00"
+        }
+      ],
+      "telemetry": {
+        "call_cost_inr": 4.6816,
+        "turns": 18,
+        "agent_turns": 7,
+        "e2e_latency_ms": [
+          3480,
+          6116,
+          1303,
+          10389,
+          845,
+          1271,
+          4788
+        ],
+        "p50_e2e_ms": 3480,
+        "p95_e2e_ms": 10389,
+        "stt_audio_ms": 227400,
+        "llm_input_tokens": 252275,
+        "llm_cached_input_tokens": 234112,
+        "llm_output_tokens": 1695,
+        "tts_chars": 1271,
+        "call_ended": true,
+        "call_outcome": "resolved"
+      },
+      "audio": {
+        "agent": {
+          "seconds": 228.57,
+          "peak": 27118,
+          "rms": 2600.1
+        },
+        "caller_files": [
+          {
+            "seconds": 3.74,
+            "peak": 30143,
+            "rms": 4842.8
+          },
+          {
+            "seconds": 11.66,
+            "peak": 29636,
+            "rms": 4990.9
+          },
+          {
+            "seconds": 2.52,
+            "peak": 28875,
+            "rms": 5535.5
+          },
+          {
+            "seconds": 2.38,
+            "peak": 30519,
+            "rms": 5077.4
+          },
+          {
+            "seconds": 2.63,
+            "peak": 30566,
+            "rms": 5448.7
+          },
+          {
+            "seconds": 1.33,
+            "peak": 28678,
+            "rms": 5079.0
+          }
+        ]
+      }
+    }
+  ]
+}

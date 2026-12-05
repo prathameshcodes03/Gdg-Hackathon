@@ -9,10 +9,16 @@ import {
   Search,
   ShieldCheck,
   Stethoscope,
+  Volume2,
 } from "lucide-react";
 import { ENDPOINTS, del, get, patch, post } from "../api";
 import { getCurrentUser, getTokenRole, logout } from "../auth";
-import { DEFAULT_CLINIC_NAME, VOICE_INTEGRATION_ENABLED } from "../config";
+import { DEFAULT_CLINIC_NAME } from "../config";
+import {
+  classifySpeaker,
+  mergeTranscriptionTurns,
+  useLiveKitRoom,
+} from "../lib/livekit";
 import { DentoraLogo } from "../components/brand/DentoraLogo";
 import { VoiceOrb } from "../components/voice/VoiceOrb";
 import { Transcript } from "../components/voice/Transcript";
@@ -74,17 +80,21 @@ export default function Call() {
   const { add } = useToast();
   const pageRef = useRef(null);
 
-  // Voice UI state (honest — LiveKit backend not yet integrated)
+  // Voice UI state (real LiveKit room; backend mints the token)
   const [state, setState] = useState("idle");
   const [muted, setMuted] = useState(false);
-  const [connected, setConnected] = useState(false);
   const [started, setStarted] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [micPermission, setMicPermission] = useState("unknown"); // unknown | granted | denied
   const [turns, setTurns] = useState([]);
   const [duration, setDuration] = useState(0);
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const [callId, setCallId] = useState(null);
   const [startTime, setStartTime] = useState(null);
   const timerRef = useRef(null);
+  const callIdRef = useRef(null);
+  const endingRef = useRef(false);
 
   // User & clinic state
   const [user, setUser] = useState(null);
@@ -217,7 +227,121 @@ export default function Call() {
     setTurns((prev) => [...prev, { speaker, text, partial, time: formatTime() }]);
   }, []);
 
+  const handleTranscription = useCallback(
+    ({ segments, participant, localIdentity }) => {
+      setTurns((prev) =>
+        mergeTranscriptionTurns(prev, segments, participant, localIdentity)
+      );
+      const callerFinished = segments.some(
+        (segment) =>
+          segment.final && classifySpeaker(participant, localIdentity) === "caller"
+      );
+      if (callerFinished) {
+        setState((prev) =>
+          prev === "ended" || prev === "error" ? prev : "thinking"
+        );
+      }
+    },
+    []
+  );
+
+  const handleActiveSpeakers = useCallback(
+    ({ agentSpeaking: agentNowSpeaking }) => {
+      if (agentNowSpeaking) {
+        setState((prev) =>
+          prev === "ended" || prev === "error" ? prev : "speaking"
+        );
+        return;
+      }
+      setState((prev) => {
+        if (prev === "ended" || prev === "error" || prev === "connecting") {
+          return prev;
+        }
+        return muted ? "muted" : "listening";
+      });
+    },
+    [muted]
+  );
+
+  const handleRoomDisconnected = useCallback(() => {
+    setState((prev) => (prev === "ended" ? prev : "ended"));
+    if (!endingRef.current) {
+      addTurn("system", "The voice session disconnected.");
+    }
+  }, [addTurn]);
+
+  const handleParticipantConnected = useCallback(
+    ({ agent, participant }) => {
+      if (agent) addTurn("system", "Dentora receptionist joined the call.");
+      if (participant?.identity?.startsWith("staff:")) {
+        addTurn("system", "Clinic staff joined. You can speak to them now.");
+      }
+    },
+    [addTurn]
+  );
+
+  const handleParticipantDisconnected = useCallback(
+    ({ agent, participant }) => {
+      if (agent) addTurn("system", "The voice receptionist left the call.");
+      if (participant?.identity?.startsWith("staff:")) {
+        addTurn("system", "A clinic staff member left the call.");
+      }
+    },
+    [addTurn]
+  );
+
+  const handleVoiceError = useCallback(
+    ({ scope }) => {
+      if (scope === "microphone") {
+        setMicPermission("denied");
+        addTurn(
+          "system",
+          "The microphone could not be published. Check browser permissions, then try again."
+        );
+      }
+    },
+    [addTurn]
+  );
+
+  const {
+    connect,
+    disconnect,
+    setMuted: setRoomMuted,
+    startAudio,
+    audioContainerRef,
+    connectionState,
+    audioBlocked,
+  } = useLiveKitRoom({
+    onTranscription: handleTranscription,
+    onActiveSpeakers: handleActiveSpeakers,
+    onDisconnected: handleRoomDisconnected,
+    onParticipantConnected: handleParticipantConnected,
+    onParticipantDisconnected: handleParticipantDisconnected,
+    onError: handleVoiceError,
+  });
+
+  const connected = connectionState === "connected";
+  const reconnecting = connectionState === "reconnecting";
+
+  useEffect(() => {
+    if (connectionState === "reconnecting") {
+      setState("reconnecting");
+    } else if (connectionState === "connected") {
+      setState((prev) =>
+        prev === "connecting" || prev === "reconnecting"
+          ? muted
+            ? "muted"
+            : "listening"
+          : prev
+      );
+    }
+  }, [connectionState, muted]);
+
   const handleStartCall = async () => {
+    setVoiceUnavailable(false);
+    setVoiceError("");
+    endingRef.current = false;
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
@@ -234,47 +358,120 @@ export default function Call() {
 
     setStarted(true);
     setStartTime(Date.now());
+    setDuration(0);
     setState("connecting");
-    addTurn("system", "Microphone verified. Checking LiveKit voice gateway…");
+    addTurn("system", "Microphone verified. Connecting to the clinic receptionist…");
 
-    if (!VOICE_INTEGRATION_ENABLED) {
-      setTimeout(() => {
-        setConnected(false);
-        setState("error");
-        setVoiceUnavailable(true);
-        addTurn(
-          "system",
-          "Live voice audio is not connected yet because the backend does not expose a LiveKit room-token endpoint. Use the Appointment Desk beside this panel to book, reschedule, or cancel real visits."
-        );
-        add({
-          title: "Voice gateway awaiting backend",
-          message: "LiveKit room-token minting is not implemented yet. Direct booking works below.",
-          variant: "warning",
-          duration: 6000,
-        });
-      }, 900);
+    try {
+      const session = await post(ENDPOINTS.livekitToken, { dispatch_agent: true });
+      callIdRef.current = session.room_name;
+      setCallId(session.room_name);
+      await connect({ url: session.url, token: session.token });
+      setStartTime(Date.now());
+      setState(muted ? "muted" : "listening");
+      addTurn(
+        "system",
+        `Connected to the AI receptionist (session ${session.room_name}). The assistant will disclose AI use before it books, reschedules, or cancels anything.`
+      );
+    } catch (err) {
+      setStarted(false);
+      setState("error");
+      setVoiceUnavailable(true);
+      if (err?.status === 401) {
+        logout();
+        navigate("/login", { replace: true });
+        return;
+      }
+      const message =
+        err?.status === 503
+          ? "Voice calling is not configured on this backend yet. You can still book, reschedule, or cancel using the Appointment Desk below."
+          : err?.message || "Could not reach the voice gateway. Check your connection and try again.";
+      setVoiceError(message);
+      addTurn("system", message);
+      add({
+        title: "Voice unavailable",
+        message,
+        variant: "warning",
+        duration: 6500,
+      });
     }
   };
 
-  const handleMuteToggle = () => setMuted((m) => !m);
-
-  const handleEndCall = () => {
-    setConnected(false);
-    setState("ended");
-    addTurn("system", "Voice session ended.");
+  const handleMuteToggle = async () => {
+    const nextMuted = !muted;
+    try {
+      await setRoomMuted(nextMuted);
+      setMuted(nextMuted);
+      setState(nextMuted ? "muted" : "listening");
+    } catch (_err) {
+      add({
+        title: "Microphone could not be updated",
+        message: "Check browser microphone permissions and try again.",
+        variant: "warning",
+      });
+    }
   };
 
-  const handleRequestHuman = () => {
+  const handleEndCall = async () => {
+    endingRef.current = true;
+    setEnding(true);
+    addTurn("system", "Voice session ended.");
+    await disconnect();
+    setStarted(false);
+    setEnding(false);
+    setState("ended");
+    callIdRef.current = null;
+    setCallId(null);
+  };
+
+  const handleRequestHuman = async () => {
+    if (!callIdRef.current) {
+      addTurn("system", "Start a voice call before requesting clinic staff.");
+      return;
+    }
     addTurn("caller", "I'd like to speak with clinic staff.");
-    addTurn(
-      "system",
-      "Live staff handoff requires the LiveKit room-token backend endpoint. Staff can view queue status in the Staff Console."
-    );
-    add({
-      title: "Human handoff unavailable",
-      message: "Live audio transfer awaits LiveKit backend integration.",
-      variant: "info",
-    });
+    const fallback = clinic?.contact_number
+      ? `You can also call the clinic at ${clinic.contact_number} during opening hours.`
+      : "You can also contact the clinic during opening hours.";
+    try {
+      const ticket = await post(ENDPOINTS.handoffs, {
+        call_id: callIdRef.current,
+        reason: "caller_request",
+        summary: "Caller requested human assistance from the browser reception desk.",
+      });
+      addTurn(
+        "system",
+        `Staff request #${ticket.id} is in the queue. Stay on the line if you can. ${fallback}`
+      );
+      add({
+        title: "Clinic staff notified",
+        message: fallback,
+        variant: "success",
+        duration: 5500,
+      });
+    } catch (err) {
+      addTurn(
+        "system",
+        `The staff queue is unavailable. Please try again in a moment. ${fallback}`
+      );
+      add({
+        title: "Handoff request failed",
+        message: err?.message || "Could not notify clinic staff.",
+        variant: "danger",
+      });
+    }
+  };
+
+  const handleEnableAudio = async () => {
+    try {
+      await startAudio();
+    } catch (_err) {
+      add({
+        title: "Audio still blocked",
+        message: "Tap anywhere on the page, then press Enable sound again.",
+        variant: "warning",
+      });
+    }
   };
 
   const handleLogout = () => {
@@ -498,6 +695,8 @@ export default function Call() {
 
   return (
     <div ref={pageRef} className="flex min-h-screen flex-col bg-canvas">
+      {/* LiveKit attaches remote audio elements here. */}
+      <div ref={audioContainerRef} className="hidden" aria-hidden="true" />
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
@@ -522,6 +721,7 @@ export default function Call() {
               <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
                 <ConnectionStatus
                   connected={connected}
+                  reconnecting={reconnecting}
                   unavailable={voiceUnavailable}
                 />
                 <span className="numeric font-semibold text-ink">
@@ -579,11 +779,30 @@ export default function Call() {
                 <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-warning/30 bg-warning-soft/75 p-3.5 text-xs leading-relaxed text-warning">
                   <Info size={16} className="mt-0.5 shrink-0" />
                   <div>
-                    <p className="m-0 font-semibold">Live voice integration pending</p>
+                    <p className="m-0 font-semibold">Voice gateway unavailable</p>
                     <p className="mt-0.5 mb-0 opacity-90">
-                      Backend LiveKit room-token minting is not enabled yet. You can book, reschedule, and cancel real appointments using the Receptionist Desk beside this panel.
+                      {voiceError ||
+                        "The live voice gateway could not be reached. You can still book, reschedule, and cancel using the Appointment Desk beside this panel."}
                     </p>
                   </div>
+                </div>
+              )}
+
+              {connected && audioBlocked && (
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/30 bg-warning-soft/75 p-3.5 text-xs leading-relaxed text-warning">
+                  <div className="flex items-start gap-2.5">
+                    <Volume2 size={16} className="mt-0.5 shrink-0" />
+                    <div>
+                      <p className="m-0 font-semibold">Browser audio is blocked</p>
+                      <p className="mt-0.5 mb-0 opacity-90">
+                        Press Enable sound so you can hear the receptionist.
+                      </p>
+                    </div>
+                  </div>
+                  <Button type="button" size="sm" variant="secondary" onClick={handleEnableAudio}>
+                    <Volume2 size={14} />
+                    Enable sound
+                  </Button>
                 </div>
               )}
 
@@ -591,6 +810,7 @@ export default function Call() {
                 muted={muted}
                 connected={connected}
                 started={started}
+                ending={ending}
                 onStartCall={handleStartCall}
                 onMuteToggle={handleMuteToggle}
                 onEndCall={handleEndCall}
@@ -605,9 +825,16 @@ export default function Call() {
                 <h2 className="m-0 font-display text-base font-bold text-ink">
                   Activity &amp; Transcript
                 </h2>
-                <span className="numeric text-xs font-semibold text-muted">
-                  {turns.length} event{turns.length !== 1 ? "s" : ""}
-                </span>
+                <div className="flex items-center gap-2 text-xs text-muted">
+                  {callId && (
+                    <span className="numeric font-mono text-[0.6875rem]">
+                      {callId}
+                    </span>
+                  )}
+                  <span className="numeric font-semibold">
+                    {turns.length} event{turns.length !== 1 ? "s" : ""}
+                  </span>
+                </div>
               </div>
 
               {turns.length === 0 ? (

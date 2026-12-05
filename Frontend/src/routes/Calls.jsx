@@ -1,27 +1,48 @@
-import React, { useEffect, useState } from "react";
-import { Info } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Info, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { ENDPOINTS, get } from "../api";
+import { Button } from "../components/ui/Button";
 import { Panel } from "../components/ui/Panel";
 import { StatusChip } from "../components/ui/StatusChip";
 import { CallTable } from "../components/staff/CallTable";
 
+const POLL_MS = 15000;
+
 export default function Calls() {
-  const [calls, setCalls] = useState([]);
+  const [data, setData] = useState({ available: true, calls: [] });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  useEffect(() => {
-    setLoading(true);
-    const t = setTimeout(() => {
+  const loadCalls = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setLoading(true);
+    setRefreshing(true);
+    try {
+      const res = await get(`${ENDPOINTS.calls}?limit=100`);
+      setData({
+        available: Boolean(res?.available),
+        calls: Array.isArray(res?.calls) ? res.calls : [],
+      });
+      setError("");
+    } catch (err) {
+      setError(err?.message || "Could not load call history.");
+    } finally {
       setLoading(false);
-      setCalls([]);
-    }, 350);
-    return () => clearTimeout(t);
+      setRefreshing(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadCalls();
+    const timer = setInterval(() => loadCalls({ quiet: true }), POLL_MS);
+    return () => clearInterval(timer);
+  }, [loadCalls]);
 
   const handleRowClick = (call) => {
     if (call?.id) {
-      navigate(`/staff/calls/${call.id}`);
+      navigate(`/staff/calls/${encodeURIComponent(call.id)}`);
     }
   };
 
@@ -33,18 +54,46 @@ export default function Calls() {
             Call History
           </h2>
           <p className="mt-1 mb-0 text-sm text-muted">
-            Review past patient calls, outcomes, durations, and booked appointments.
+            Live sessions recorded by the AI receptionist worker, with outcomes,
+            durations, and measured cost.
           </p>
         </div>
-        <StatusChip variant="idle">No backend call-log API</StatusChip>
+        <div className="flex items-center gap-2">
+          <StatusChip variant={data.available ? "confirmed" : "idle"}>
+            {data.available ? `${data.calls.length} sessions` : "Telemetry unavailable"}
+          </StatusChip>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            loading={refreshing}
+            onClick={() => loadCalls()}
+          >
+            <RefreshCw size={14} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
-      <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 text-xs leading-relaxed text-muted shadow-[var(--shadow-sm)]">
-        <Info size={16} className="mt-0.5 shrink-0 text-primary" />
-        <span>
-          Call history is intentionally empty because the backend does not currently expose a call-history persistence endpoint. No synthetic records are fabricated.
-        </span>
-      </div>
+      {error && (
+        <div className="flex items-start gap-3 rounded-2xl border border-danger/25 bg-danger-soft px-4 py-3.5 text-xs leading-relaxed text-danger">
+          <Info size={16} className="mt-0.5 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {!data.available && !error && (
+        <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface px-4 py-3.5 text-xs leading-relaxed text-muted shadow-[var(--shadow-sm)]">
+          <Info size={16} className="mt-0.5 shrink-0 text-primary" />
+          <span>
+            Agent telemetry tables are not present in this database yet. Run{" "}
+            <code className="rounded bg-surface-soft px-1.5 py-0.5 font-mono">
+              python services/agent/scripts/apply_agent_schema.py
+            </code>{" "}
+            and start the worker; recorded calls appear here automatically.
+          </span>
+        </div>
+      )}
 
       <Panel className="overflow-hidden p-0">
         <div className="border-b border-border px-6 py-4">
@@ -53,7 +102,7 @@ export default function Calls() {
           </h3>
         </div>
         <div className="p-4 sm:p-6">
-          <CallTable calls={calls} loading={loading} onRowClick={handleRowClick} />
+          <CallTable calls={data.calls} loading={loading} onRowClick={handleRowClick} />
         </div>
       </Panel>
     </div>

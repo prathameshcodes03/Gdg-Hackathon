@@ -64,6 +64,32 @@ class Settings(BaseSettings):
     # Lifetime of the X-Verification-Token minted by /api/agent/identity/verify.
     agent_identity_ttl_seconds: int = 15 * 60
 
+    # ── LiveKit transport (browser <-> agent worker) ──────────────
+    # The backend mints short-lived room tokens so the browser never holds the
+    # API secret. The caller token requests an explicit dispatch of the agent
+    # worker registered under LIVEKIT_AGENT_NAME. Empty values disable voice
+    # and the token endpoint fails closed with 503 instead of signing with a
+    # blank key.
+    livekit_url: str = ""
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
+    livekit_agent_name: str = "dental-agent"
+    # Optional LiveKit Cloud deployment name; empty targets the default
+    # deployment (matching services/agent/scripts/mint_token.py).
+    livekit_deployment: str = ""
+    # Browser join tokens are short-lived; the participant can rejoin with a
+    # fresh token. 15 minutes is enough for one demo call.
+    livekit_token_ttl_seconds: int = 15 * 60
+
+    @property
+    def livekit_configured(self) -> bool:
+        """True only when a room token can be signed without blank credentials."""
+        return bool(
+            self.livekit_url.strip()
+            and self.livekit_api_key.strip()
+            and self.livekit_api_secret.strip()
+        )
+
     @field_validator("jwt_secret_key")
     @classmethod
     def _validate_jwt_secret(cls, v: str, info) -> str:

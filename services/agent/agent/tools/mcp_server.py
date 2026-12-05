@@ -451,8 +451,6 @@ async def create_handoff_ticket(
         json_body={"call_id": call_id, "reason": reason, "summary": summary},
     )
     await _record(call_id, "create_handoff_ticket", {"reason": reason}, result, started)
-    if result.get("ok"):
-        await metrics.mark_transferred(call_id)
     return result
 
 

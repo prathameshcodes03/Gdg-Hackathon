@@ -205,10 +205,29 @@ chain instead. Do not apply the old draft, whose column types differ.
 
 ## Frontend integration
 
-- Mint room tokens server-side. The token must request dispatch:
+The backend now owns token minting and staff reads; the browser never holds
+`LIVEKIT_API_SECRET`.
+
+- Caller: `POST /api/livekit/token` (Bearer JWT) → `{url, token, room_name,
+  identity}`. The backend creates a unique per-user room (`call-u<user_id>-...`)
+  and the token requests dispatch:
   `RoomConfiguration(agents=[RoomAgentDispatch(agent_name="dental-agent")])`.
-  Dev helper: `services/agent/scripts/mint_token.py`.
-- Supervisor: mint a second token for the same room with `--identity supervisor`.
-  The dashboard shows the open handoff ticket and joins the room.
-- Agent events for the UI: `user_input_transcribed`, transcript items, and the
-  `handoff_tickets` + `calls` rows. No custom socket is required.
+  `GET /api/livekit/status` is a public, non-secret readiness check. Both return
+  `503` when LiveKit is not configured.
+- Handoffs: `POST /api/handoffs` creates the caller "Human help" ticket and is
+  scoped to the caller's own room namespace. `GET /api/handoffs` (DOCTOR/ADMIN)
+  lists the queue. `POST /api/handoffs/{id}/join` verifies the LiveKit room is
+  still live **and has participants**, then mints a supervisor token with identity
+  `staff:<user_id>` and claims the ticket. A dead/expired room returns `409`
+  without claiming or creating a room, so the UI keeps the ticket context and
+  shows a fallback.
+- Staff telemetry: `GET /api/calls`, `GET /api/calls/{call_id}` and
+  `GET /api/analytics/summary` read the agent-owned `calls` / `turns` /
+  `handoff_tickets` rows. Analytics use the worker-measured
+  `turns.e2e_latency_ms`; they are never derived from TTFT + TTFB. Cost averages
+  use ended (measured) calls only.
+- Agent events for the UI: LiveKit Agents publishes transcriptions on the
+  `lk.transcription` text stream; the browser client receives them as
+  `RoomEvent.TranscriptionReceived`. The sender is the transcribed participant,
+  so the client maps agent-kind participants to the assistant and everyone else
+  to the caller. No custom socket is required.

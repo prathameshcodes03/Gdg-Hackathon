@@ -22,11 +22,19 @@ class Stage(str, Enum):
     HANDOFF = "handoff"
 
 
+_CONFIRM_COMMAND = (
+    r"go ahead(?: and (?:book|reschedule|cancel) it)?|do it|"
+    r"(?:book|reschedule|cancel|confirm) (?:it|that)|"
+    r"(?:book |cancel |reschedule )?kar (?:do|dijiye)|कर (?:दो|दीजिए)"
+)
 _AFFIRMATIVE = re.compile(
-    r"\b(yes|yeah|yep|yup|sure|okay|ok|confirm|confirmed|correct|"
-    r"go ahead|do it|book it|sounds good|that works|"
-    r"haan|ha|han|theek hai|thik hai|sahi hai|kar do|kar dijiye|"
-    r"book kar do|cancel kar do|reschedule kar do)\b",
+    rf"(?:yes|yeah|yep|yup|haan|han|हाँ|हां)"
+    rf"(?:[,\s]+(?:i confirm|please|(?:{_CONFIRM_COMMAND})(?:\s+please)?))?"
+    rf"(?:[,.\s]+please\s+(?:{_CONFIRM_COMMAND}))?"
+    rf"|(?:please\s+)?(?:{_CONFIRM_COMMAND})(?:\s+please)?"
+    # An explicit "I confirm" inside a longer, polite reply still confirms.
+    # Bare acknowledgements ("okay", "mm-hmm", "right") do not contain it.
+    rf"|.*\bi confirm\b.*",
     re.IGNORECASE,
 )
 
@@ -94,7 +102,7 @@ class CallState:
             if _NEGATIVE.search(text):
                 self.disarm()
                 return "confirmation_declined"
-            if _AFFIRMATIVE.search(text):
+            if is_affirmative(text):
                 self.confirmed = True
                 self.stage = Stage.EXECUTE
                 return "confirmation_granted"
@@ -102,7 +110,9 @@ class CallState:
 
 
 def is_affirmative(text: str) -> bool:
-    return bool(_AFFIRMATIVE.search(text))
+    # Acknowledgements and conditional replies cannot authorize a change.
+    # Preserve question marks so "yes?" is not accepted as a confirmation.
+    return bool(_AFFIRMATIVE.fullmatch(text.strip().rstrip(".!।").strip()))
 
 
 def is_negative(text: str) -> bool:

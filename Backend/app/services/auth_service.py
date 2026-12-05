@@ -6,6 +6,7 @@ patient + linked user are created and committed atomically. If any operation
 fails, the whole transaction is rolled back — no partial state persists.
 """
 import json
+from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -61,7 +62,8 @@ def _dentist_unlinked_by_phone(db: Session, phone: str) -> Dentist | None:
 
 
 def register_patient(
-    db: Session, *, name: str, email: str, phone: str, password: str
+    db: Session, *, name: str, email: str, phone: str, password: str,
+    date_of_birth: date | None = None,
 ) -> User:
     """Create a patient profile + a linked PATIENT user in one transaction.
 
@@ -84,8 +86,7 @@ def register_patient(
             full_name=name.strip(),
             contact_number=contact,
             email=email,
-            # Populate the indexed identity keys so this record can be matched by
-            # the agent gateway (and fails closed on its NULL DOB until onboarded).
+            date_of_birth=date_of_birth,
             phone_normalized=normalized_phone_key(contact),
             name_normalized=normalized_name_key(name),
             # Legacy field unused by JWT patients; populated with a random value so

@@ -9,7 +9,7 @@
  */
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
-export const APP_NAME = import.meta.env.VITE_APP_NAME || "Dentora";
+export const APP_NAME = import.meta.env.VITE_APP_NAME || "Dentora Dental Clinic";
 
 export const DEFAULT_CLINIC_NAME =
   import.meta.env.VITE_CLINIC_NAME || "Dentora Dental Clinic";
@@ -20,7 +20,6 @@ export const AUTH_STORAGE_KEY = "dentora_auth_token"; // sessionStorage only, JW
 
 export const CLINIC_TIMEZONE = import.meta.env.VITE_CLINIC_TIMEZONE || "Asia/Kolkata";
 
-export const VOICE_INTEGRATION_ENABLED = false;
-// LiveKit / AI voice integration is NOT implemented because the backend
-// exposes no room-token minting endpoint. This flag documents the gap and
-// keeps the voice UI in an honest "awaiting backend" state.
+// The backend mints LiveKit room tokens at POST /api/livekit/token. Voice is
+// enabled when the server has LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET;
+// the UI discovers that through GET /api/livekit/status rather than a build flag.

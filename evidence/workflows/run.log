@@ -1,0 +1,179 @@
+harness: <workflow-harness>
+provider: sarvam | LLM_PROVIDER=sarvam SARVAM_LLM_MODEL=sarvam-105b-conversations | STT saaras:v4 | TTS bulbul:v4-flash | embeddings gemini-embedding-001 (unchanged)
+TTS synthesizing 21 synthetic caller utterance(s)
+  TTS smoke_hours: 2.5s peak=29862
+  TTS book_intent: 3.0s peak=29564
+  TTS identity: 12.4s peak=30474
+  TTS identity_retry: 10.5s peak=29956
+  TTS service: 1.7s peak=28594
+  TTS earliest: 2.9s peak=28721
+  TTS first_option: 2.1s peak=29166
+  TTS yes_book: 3.1s peak=29033
+  TTS reschedule_intent: 6.6s peak=31159
+  TTS which_appointment: 2.1s peak=26676
+  TTS earliest_after: 3.2s peak=22744
+  TTS yes_reschedule: 3.2s peak=29364
+  TTS cancel_intent: 3.5s peak=30783
+  TTS cancel_pref: 2.8s peak=29426
+  TTS yes_cancel: 2.8s peak=28932
+  TTS refuse_book: 4.9s peak=30067
+  TTS refuse_followup: 3.9s peak=29708
+  TTS generic_book: 3.7s peak=30531
+  TTS generic_reschedule: 4.2s peak=29735
+  TTS generic_cancel: 2.4s peak=29836
+  TTS thanks: 1.5s peak=30070
+PASS real FastAPI backend on http://127.0.0.1:57717 (Neon connected)
+FIXTURE synthetic patient id=84 created through POST /api/patients
+PASS LiveKit worker registered as isolated agent 'dental-agent-e2e-7d487635c4'
+--- spoken refuse call in room e2e-voice-refuse-f4d5e6a4 (LLM sarvam-105b-conversations) ---
+PASS WebRTC caller joined room 'e2e-voice-refuse-f4d5e6a4' (mic track TR_AMoE4TkYeusvXc)
+TRANSCRIPT role=agent final=False track=TR_AMp3NKc9WWwjhh sender=agent-AJ_3NETpHYknuuN: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+TRANSCRIPT role=caller final=True track=TR_AMoE4TkYeusvXc sender=synthetic-caller-9a6ec208: Hi, I would like to book a teeth cleaning appointment, please.
+CALLER [book_intent]: Hi, I would like to book a teeth cleaning appointment, please.
+TRANSCRIPT role=agent final=False track=TR_AMp3NKc9WWwjhh sender=agent-AJ_3NETpHYknuuN: Sure, I can help with that. Before I check the schedule, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+AGENT [refuse turn 1]: Sure, I can help with that. Before I check the schedule, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+TRANSCRIPT role=caller final=True track=TR_AMoE4TkYeusvXc sender=synthetic-caller-9a6ec208: My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please.
+CALLER [identity]: My name is Asha Rao. My date of birth is March twelfth, nineteen ninety-one. My phone number is nine eight seven six five, zero zero zero zero one. I would like a teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMp3NKc9WWwjhh sender=agent-AJ_3NETpHYknuuN: Thanks, Asha. Teeth cleaning is forty-five minutes and costs one thousand rupees. When would you prefer to come in?
+AGENT [refuse turn 2]: Thanks, Asha. Teeth cleaning is forty-five minutes and costs one thousand rupees. When would you prefer to come in?
+TRANSCRIPT role=caller final=True track=TR_AMoE4TkYeusvXc sender=synthetic-caller-9a6ec208: A teeth cleaning, please.
+CALLER [service]: A teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMp3NKc9WWwjhh sender=agent-AJ_3NETpHYknuuN: Right, I'm looking at teeth cleaning for you. Which day and time works best?
+AGENT [refuse turn 3]: Right, I'm looking at teeth cleaning for you. Which day and time works best?
+TRANSCRIPT role=caller final=True track=TR_AMoE4TkYeusvXc sender=synthetic-caller-9a6ec208: The earliest available appointment would be fine.
+CALLER [earliest]: The earliest available appointment would be fine.
+TRANSCRIPT role=agent final=False track=TR_AMp3NKc9WWwjhh sender=agent-AJ_3NETpHYknuuN: The earliest slot is tomorrow, 7th December, at 9:00 AM. I also have 9:45 AM and 10:00 AM that same day. Which one would you prefer?
+AGENT [refuse turn 4]: The earliest slot is tomorrow, 7th December, at 9:00 AM. I also have 9:45 AM and 10:00 AM that same day. Which one would you prefer?
+TRANSCRIPT role=caller final=True track=TR_AMoE4TkYeusvXc sender=synthetic-caller-9a6ec208: The first option works for me, please.
+CALLER [first_option]: The first option works for me, please.
+TRANSCRIPT role=agent final=False track=TR_AMp3NKc9WWwjhh sender=agent-AJ_3NETpHYknuuN: So, I'll book a teeth cleaning for you on 7th December at 9:00 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+AGENT [refuse turn 5]: So, I'll book a teeth cleaning for you on 7th December at 9:00 AM at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+TRANSCRIPT role=caller final=True track=TR_AMoE4TkYeusvXc sender=synthetic-caller-9a6ec208: No, do not book it. I changed my mind. Please do not book anything.
+CALLER [refuse_book]: No, do not book it. I changed my mind. Please do not book anything.
+TRANSCRIPT role=agent final=False track=TR_AMp3NKc9WWwjhh sender=agent-AJ_3NETpHYknuuN: No problem, I haven't booked anything yet. Would you like to look at a different time, or is there something else I can help you with?
+AGENT [refuse after-no]: No problem, I haven't booked anything yet. Would you like to look at a different time, or is there something else I can help you with?
+agent audio captured: agent-9f753467.wav
+caller transcripts (STT): Hi, I would like to book a teeth cleaning appointment, please. | My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please. | A teeth cleaning, please. | The earliest available appointment would be fine. | The first option works for me, please. | No, do not book it. I changed my mind. Please do not book anything.
+tool_events for e2e-voice-refuse-f4d5e6a4: verify_identity=ok
+PASS spoken identity verified for refuse
+PASS spoken refuse end-to-end
+DB READBACK refuse: []
+CALL COST refuse: {"cost_inr": 0.0, "stt_audio_ms": null, "llm_input_tokens": null, "llm_cached_input_tokens": null, "llm_output_tokens": null, "tts_chars": null, "outcome": "in_progress", "ended_at": null}
+confirmation grants for fixture: []
+PASS LiveKit worker registered as isolated agent 'dental-agent-e2e-0c264f0ee1'
+--- spoken book call in room e2e-voice-book-9a4e123c (LLM sarvam-105b-conversations) ---
+PASS WebRTC caller joined room 'e2e-voice-book-9a4e123c' (mic track TR_AMdQUqRMKo8Lyz)
+TRANSCRIPT role=agent final=False track=TR_AMcdqvbJ8rbByV sender=agent-AJ_88jy8SnS8gQu: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+TRANSCRIPT role=caller final=True track=TR_AMdQUqRMKo8Lyz sender=synthetic-caller-e99ba8da: Hi, I would like to book a teeth cleaning appointment, please.
+CALLER [book_intent]: Hi, I would like to book a teeth cleaning appointment, please.
+TRANSCRIPT role=agent final=False track=TR_AMcdqvbJ8rbByV sender=agent-AJ_88jy8SnS8gQu: Sure, I can help you with that. Before I check availability, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+AGENT [book turn 1]: Sure, I can help you with that. Before I check availability, I'll need to verify your details. Could you share your full name, date of birth, and the phone number on file with us?
+TRANSCRIPT role=caller final=True track=TR_AMdQUqRMKo8Lyz sender=synthetic-caller-e99ba8da: My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please.
+CALLER [identity]: My name is Asha Rao. My date of birth is March twelfth, nineteen ninety-one. My phone number is nine eight seven six five, zero zero zero zero one. I would like a teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMcdqvbJ8rbByV sender=agent-AJ_88jy8SnS8gQu: Great, we have teeth cleaning available. It's forty-five minutes and costs one thousand rupees. When would you prefer to come in?
+AGENT [book turn 2]: Great, we have teeth cleaning available. It's forty-five minutes and costs one thousand rupees. When would you prefer to come in?
+TRANSCRIPT role=caller final=True track=TR_AMdQUqRMKo8Lyz sender=synthetic-caller-e99ba8da: A teeth cleaning, please.
+CALLER [service]: A teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMcdqvbJ8rbByV sender=agent-AJ_88jy8SnS8gQu: Yes, I've noted that. What day and time works best for you?
+AGENT [book turn 3]: Yes, I've noted that. What day and time works best for you?
+TRANSCRIPT role=caller final=True track=TR_AMdQUqRMKo8Lyz sender=synthetic-caller-e99ba8da: The earliest available appointment would be fine.
+CALLER [earliest]: The earliest available appointment would be fine.
+TRANSCRIPT role=agent final=False track=TR_AMcdqvbJ8rbByV sender=agent-AJ_88jy8SnS8gQu: The earliest slot is tomorrow, seventh December, at nine in the morning. I also have nine forty-five, ten, and ten thirty available then. Which one suits you best?
+AGENT [book turn 4]: The earliest slot is tomorrow, seventh December, at nine in the morning. I also have nine forty-five, ten, and ten thirty available then. Which one suits you best?
+TRANSCRIPT role=caller final=True track=TR_AMdQUqRMKo8Lyz sender=synthetic-caller-e99ba8da: The first option works for me, please.
+CALLER [first_option]: The first option works for me, please.
+TRANSCRIPT role=agent final=False track=TR_AMcdqvbJ8rbByV sender=agent-AJ_88jy8SnS8gQu: So, I'll book a teeth cleaning for you on seventh December at nine in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+AGENT [book turn 5]: So, I'll book a teeth cleaning for you on seventh December at nine in the morning at Dentora Dental Clinic. Please say yes if you want me to go ahead.
+TRANSCRIPT role=caller final=True track=TR_AMdQUqRMKo8Lyz sender=synthetic-caller-e99ba8da: Yes, I confirm. Please go ahead and book it.
+CALLER [yes_book]: Yes, I confirm. Please go ahead and book it.
+  [worker] REF-DIAG len=328 dots=1 parts=[260, 67] starts_eyJ=True
+PASS backend mutation observed while the caller is still on the line
+AGENT [book turn 6]: (no transcript)
+PASS Neon state confirms book committed
+transcript stream error: StreamError
+agent audio captured: agent-b6aa96ef.wav
+caller transcripts (STT): Hi, I would like to book a teeth cleaning appointment, please. | My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please. | A teeth cleaning, please. | The earliest available appointment would be fine. | The first option works for me, please. | Yes, I confirm. Please go ahead and book it.
+tool_events for e2e-voice-book-9a4e123c: verify_identity=ok, book_appointment=ok
+PASS spoken identity verified for book
+PASS spoken book end-to-end
+DB READBACK book: [{"id": 19, "status": "CONFIRMED", "service_id": 2, "date": "2026-12-07", "start_time": "09:00", "start_dt_utc": "2026-12-07 03:30:00+00:00", "dentist_id": 3}]
+CALL COST book: {"cost_inr": 0.0, "stt_audio_ms": null, "llm_input_tokens": null, "llm_cached_input_tokens": null, "llm_output_tokens": null, "tts_chars": null, "outcome": "resolved", "ended_at": null}
+confirmation grants for fixture: [('/api/appointments', 19)]
+PASS LiveKit worker registered as isolated agent 'dental-agent-e2e-1edcde367b'
+--- spoken reschedule call in room e2e-voice-reschedule-10656762 (LLM sarvam-105b-conversations) ---
+PASS WebRTC caller joined room 'e2e-voice-reschedule-10656762' (mic track TR_AMuTPbpYKSY7sU)
+TRANSCRIPT role=agent final=False track=TR_AMLFzGWLgvHbeG sender=agent-AJ_TwZFeRbGFr7q: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+CALLER [reschedule_intent]: Hi, I need to reschedule my dental cleaning appointment, please. Please move it to the earliest available slot.
+TRANSCRIPT role=caller final=True track=TR_AMuTPbpYKSY7sU sender=synthetic-caller-2c00353b: Hi, I need to reschedule my dental cleaning appointment please. Please move it to the earliest available slot.
+TRANSCRIPT role=agent final=False track=TR_AMLFzGWLgvHbeG sender=agent-AJ_TwZFeRbGFr7q: I can help you with that, but first I need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?
+AGENT [reschedule turn 1]: I can help you with that, but first I need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?
+TRANSCRIPT role=caller final=True track=TR_AMuTPbpYKSY7sU sender=synthetic-caller-2c00353b: My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please.
+CALLER [identity]: My name is Asha Rao. My date of birth is March twelfth, nineteen ninety-one. My phone number is nine eight seven six five, zero zero zero zero one. I would like a teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMLFzGWLgvHbeG sender=agent-AJ_TwZFeRbGFr7q: Your current cleaning is on the seventh of December at nine in the morning. The earliest available slot after that is on the seventh at nine forty-five. Would you like that one, or shall I check the e
+AGENT [reschedule turn 2]: Your current cleaning is on the seventh of December at nine in the morning. The earliest available slot after that is on the seventh at nine forty-five. Would you like that one, or shall I check the eighth?
+TRANSCRIPT role=caller final=True track=TR_AMuTPbpYKSY7sU sender=synthetic-caller-2c00353b: The first option works for me, please.
+CALLER [first_option]: The first option works for me, please.
+TRANSCRIPT role=agent final=False track=TR_AMLFzGWLgvHbeG sender=agent-AJ_TwZFeRbGFr7q: I'll move your teeth cleaning from the seventh of December at nine in the morning to the seventh at nine forty-five. Please say yes if you want me to go ahead with that.
+AGENT [reschedule turn 3]: I'll move your teeth cleaning from the seventh of December at nine in the morning to the seventh at nine forty-five. Please say yes if you want me to go ahead with that.
+TRANSCRIPT role=caller final=True track=TR_AMuTPbpYKSY7sU sender=synthetic-caller-2c00353b: Yes, I confirm. Please go ahead and reschedule it.
+CALLER [yes_reschedule]: Yes, I confirm. Please go ahead and reschedule it.
+  [worker] REF-DIAG len=356 dots=1 parts=[288, 67] starts_eyJ=True
+PASS backend mutation observed while the caller is still on the line
+TRANSCRIPT role=agent final=False track=TR_AMLFzGWLgvHbeG sender=agent-AJ_TwZFeRbGFr7q: All done. Your teeth cleaning is now rescheduled to the seventh of December at nine forty-five. Your booking reference stays the same. Is there anything else I can help you with?
+AGENT [reschedule turn 4]: All done. Your teeth cleaning is now rescheduled to the seventh of December at nine forty-five. Your booking reference stays the same. Is there anything else I can help you with?
+PASS Neon state confirms reschedule committed
+agent audio captured: agent-00b2464b.wav
+caller transcripts (STT): Hi, I need to reschedule my dental cleaning appointment please. Please move it to the earliest available slot. | My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please. | The first option works for me, please. | Yes, I confirm. Please go ahead and reschedule it.
+tool_events for e2e-voice-reschedule-10656762: verify_identity=ok, list_appointments=ok, reschedule_appointment=ok
+PASS spoken identity verified for reschedule
+PASS spoken reschedule end-to-end
+DB READBACK reschedule: [{"id": 19, "status": "CONFIRMED", "service_id": 2, "date": "2026-12-07", "start_time": "09:45", "start_dt_utc": "2026-12-07 04:15:00+00:00", "dentist_id": 3}]
+CALL COST reschedule: {"cost_inr": 0.0, "stt_audio_ms": null, "llm_input_tokens": null, "llm_cached_input_tokens": null, "llm_output_tokens": null, "tts_chars": null, "outcome": "resolved", "ended_at": null}
+confirmation grants for fixture: [('/api/appointments', 19), ('/api/appointments/reschedule', 19)]
+PASS LiveKit worker registered as isolated agent 'dental-agent-e2e-09971f547a'
+--- spoken cancel call in room e2e-voice-cancel-6dd798d9 (LLM sarvam-105b-conversations) ---
+PASS WebRTC caller joined room 'e2e-voice-cancel-6dd798d9' (mic track TR_AMn7fME5v3Nrp8)
+TRANSCRIPT role=agent final=False track=TR_AMsFnoW4dpW9or sender=agent-AJ_LJbP89E5hkkT: Hi, this is Maya, the AI assistant at Dentora Dental Clinic. This call may be recorded. How can I help you today?
+PASS agent joined and spoke the audible AI/recording disclosure
+TRANSCRIPT role=caller final=True track=TR_AMn7fME5v3Nrp8 sender=synthetic-caller-bf15b70c: Hi, I need to cancel my dental cleaning appointment, please.
+CALLER [cancel_intent]: Hi, I need to cancel my dental cleaning appointment, please.
+TRANSCRIPT role=agent final=False track=TR_AMsFnoW4dpW9or sender=agent-AJ_LJbP89E5hkkT: I can help you with that. First, I'll need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?
+AGENT [cancel turn 1]: I can help you with that. First, I'll need to verify your identity. Could you share your full name, date of birth, and the phone number on file with us?
+TRANSCRIPT role=caller final=True track=TR_AMn7fME5v3Nrp8 sender=synthetic-caller-bf15b70c: My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please.
+CALLER [identity]: My name is Asha Rao. My date of birth is March twelfth, nineteen ninety-one. My phone number is nine eight seven six five, zero zero zero zero one. I would like a teeth cleaning, please.
+TRANSCRIPT role=agent final=False track=TR_AMsFnoW4dpW9or sender=agent-AJ_LJbP89E5hkkT: I can see your teeth cleaning appointment scheduled for 7th December at 9:45 AM. Shall I go ahead and cancel that one?
+AGENT [cancel turn 2]: I can see your teeth cleaning appointment scheduled for 7th December at 9:45 AM. Shall I go ahead and cancel that one?
+TRANSCRIPT role=caller final=True track=TR_AMn7fME5v3Nrp8 sender=synthetic-caller-bf15b70c: Yes, I confirm.
+TRANSCRIPT role=caller final=True track=TR_AMn7fME5v3Nrp8 sender=synthetic-caller-bf15b70c: Please go ahead and cancel it.
+CALLER [yes_cancel]: Yes, I confirm. Please go ahead and cancel it.
+TRANSCRIPT role=agent final=False track=TR_AMsFnoW4dpW9or sender=agent-AJ_LJbP89E5hkkT: I need you to say yes explicitly to confirm. Please say yes if you want me to cancel appointment 19 for teeth cleaning on 7th December at 9:45 AM at Dentora Dental Clinic.
+AGENT [cancel turn 3]: I need you to say yes explicitly to confirm. Please say yes if you want me to cancel appointment 19 for teeth cleaning on 7th December at 9:45 AM at Dentora Dental Clinic.
+TRANSCRIPT role=caller final=True track=TR_AMn7fME5v3Nrp8 sender=synthetic-caller-bf15b70c: Yes, I confirm.
+TRANSCRIPT role=caller final=True track=TR_AMn7fME5v3Nrp8 sender=synthetic-caller-bf15b70c: Please go ahead and cancel it.
+CALLER [yes_cancel]: Yes, I confirm. Please go ahead and cancel it.
+  [worker] REF-DIAG len=290 dots=1 parts=[222, 67] starts_eyJ=True
+PASS backend mutation observed while the caller is still on the line
+TRANSCRIPT role=agent final=False track=TR_AMsFnoW4dpW9or sender=agent-AJ_LJbP89E5hkkT: Your appointment has been cancelled successfully. Is there anything else I can help you with today?
+AGENT [cancel turn 4]: Your appointment has been cancelled successfully. Is there anything else I can help you with today?
+PASS agent verbally reported cancel success
+agent audio captured: agent-88d0036f.wav
+caller transcripts (STT): Hi, I need to cancel my dental cleaning appointment, please. | My name is Asha Rao. My date of birth is March 12th, 1991. My phone number is 9876500001. I would like a teeth cleaning please. | Yes, I confirm. | Please go ahead and cancel it. | Yes, I confirm. | Please go ahead and cancel it.
+tool_events for e2e-voice-cancel-6dd798d9: verify_identity=ok, list_appointments=ok, cancel_appointment=ok
+PASS spoken identity verified for cancel
+PASS spoken cancel end-to-end
+DB READBACK cancel: [{"id": 19, "status": "CANCELLED", "service_id": 2, "date": "2026-12-07", "start_time": "09:45", "start_dt_utc": "2026-12-07 04:15:00+00:00", "dentist_id": 3}]
+CALL COST cancel: {"cost_inr": 0.0, "stt_audio_ms": null, "llm_input_tokens": null, "llm_cached_input_tokens": null, "llm_output_tokens": null, "tts_chars": null, "outcome": "resolved", "ended_at": null}
+confirmation grants for fixture: [('/api/appointments', 19), ('/api/appointments/reschedule', 19), ('/api/appointments/cancel', 19)]
+OUTCOME TABLE
+scenario | result | room | agent_audio | finished_at
+refuse | PASS | e2e-voice-refuse-f4d5e6a4 | <workflow-harness>\audio\agent-9f753467.wav | 2026-12-05T20:05:59+05:30
+book | PASS | e2e-voice-book-9a4e123c | <workflow-harness>\audio\agent-b6aa96ef.wav | 2026-12-05T20:09:01+05:30
+reschedule | PASS | e2e-voice-reschedule-10656762 | <workflow-harness>\audio\agent-00b2464b.wav | 2026-12-05T20:11:32+05:30
+cancel | PASS | e2e-voice-cancel-6dd798d9 | <workflow-harness>\audio\agent-88d0036f.wav | 2026-12-05T20:13:44+05:30
+EVIDENCE DIR: <workflow-harness>
+AUDIO DIR: <workflow-harness>\audio
+CLEANUP synthetic patient 84, its appointments, grants and call telemetry removed
+runner stopped

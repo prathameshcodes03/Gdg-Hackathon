@@ -6,6 +6,8 @@ Run locally:
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import uuid
 from pathlib import Path
@@ -25,6 +27,7 @@ from livekit.agents import (  # noqa: E402
     TurnHandlingOptions,
     cli,
     inference,
+    room_io,
 )
 
 from . import metrics
@@ -64,19 +67,81 @@ async def entrypoint(ctx: JobContext) -> None:
         ),
     )
 
+    staff_present = False
+    handoff_write: asyncio.Task[None] | None = None
+
     @session.on("user_input_transcribed")
     def _on_user_transcript(ev) -> None:
         transcript = getattr(ev, "transcript", "") or ""
-        if not getattr(ev, "is_final", False) or not transcript:
+        if staff_present or not getattr(ev, "is_final", False) or not transcript:
             return
         event = agent.handle_transcript(transcript)
         # Never put raw transcript text in logs (PII, and it duplicates the
         # turn store). Log only the code-owned gate outcome.
         logger.info("caller transcript received | gate=%s", event)
 
-    ctx.add_shutdown_callback(agent.finalize)
+    @session.on("function_tools_executed")
+    def _on_handoff_queued(event) -> None:
+        calls = event.zipped()
+        if staff_present or len(calls) != 1:
+            return
+        call, output = calls[0]
+        if call.name != "create_handoff_ticket" or output.is_error:
+            return
+        # LiveKit wraps the FastMCP result in one serialized MCP text block.
+        try:
+            result = json.loads(json.loads(output.output)["text"])
+            queued = result["ok"] is True and result["data"]["status"] == "open"
+        except (ValueError, TypeError, KeyError):
+            return
+        if queued:
+            event.cancel_tool_reply()
+            session.say(
+                "I've put your request in the staff queue. You can stay on the line, "
+                "or I can give you the clinic's number."
+            )
 
-    await session.start(room=ctx.room, agent=agent)
+    def on_room_participant_changed(_participant=None) -> None:
+        nonlocal staff_present, handoff_write
+        present = any(
+            participant.identity.startswith("staff:")
+            for participant in ctx.room.remote_participants.values()
+        )
+        if present == staff_present:
+            return
+        staff_present = present
+        if present:
+            agent.state.disarm()
+            session.interrupt(force=True)
+            if handoff_write is None:
+                handoff_write = asyncio.create_task(metrics.mark_transferred(call_id))
+        session.input.set_audio_enabled(not present)
+        session.output.set_audio_enabled(not present)
+
+    def detach_staff_listener(_event=None) -> None:
+        ctx.room.off("participant_connected", on_room_participant_changed)
+        ctx.room.off("participant_disconnected", on_room_participant_changed)
+
+    async def finalize_call() -> None:
+        detach_staff_listener()
+        if handoff_write is not None:
+            await handoff_write
+        try:
+            await session.aclose()
+            await metrics.record_turns(call_id, session.history.items)
+            usage = metrics.summarize_usage(session.usage, settings)
+        except Exception:
+            logger.warning("session telemetry collection failed", exc_info=True)
+            usage = None
+        await metrics.finish_call(call_id, usage)
+
+    ctx.add_shutdown_callback(finalize_call)
+
+    session.on("close", detach_staff_listener)
+    await session.start(room=ctx.room, agent=agent, room_options=room_io.RoomOptions(text_input=False))
+    ctx.room.on("participant_connected", on_room_participant_changed)
+    ctx.room.on("participant_disconnected", on_room_participant_changed)
+    on_room_participant_changed()
 
 
 if __name__ == "__main__":

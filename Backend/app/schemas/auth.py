@@ -1,4 +1,6 @@
 """Authentication request/response schemas."""
+from datetime import date
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.security import EMAIL_RE
@@ -9,6 +11,14 @@ class PatientRegister(BaseModel):
     email: str = Field(max_length=255)
     phone: str = Field(min_length=1, max_length=40)
     password: str = Field(min_length=1)
+    date_of_birth: date | None = None
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def _date_of_birth_not_future(cls, value: date | None) -> date | None:
+        if value is not None and value > date.today():
+            raise ValueError("date of birth cannot be in the future")
+        return value
 
     @field_validator("name")
     @classmethod

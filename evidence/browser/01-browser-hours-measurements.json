@@ -1,0 +1,20 @@
+{
+  "room": "call-u10-51590081103c",
+  "usage": {
+    "outcome": "abandoned",
+    "cost_inr": "0.6813",
+    "stt_audio_ms": 25900,
+    "llm_input_tokens": 9329,
+    "llm_cached_input_tokens": 6816,
+    "llm_output_tokens": 37,
+    "tts_chars": 221
+  },
+  "turns": [
+    {
+      "e2e_latency_ms": 1801,
+      "llm_ttft_ms": 120,
+      "tts_ttfb_ms": 114
+    }
+  ],
+  "fixture_remaining": 0
+}

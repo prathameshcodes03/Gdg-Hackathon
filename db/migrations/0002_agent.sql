@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS turns (
     UNIQUE (call_id, turn_index, role)
 );
 
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS e2e_latency_ms int;
+ALTER TABLE calls
+    ADD COLUMN IF NOT EXISTS stt_audio_ms int,
+    ADD COLUMN IF NOT EXISTS llm_input_tokens int,
+    ADD COLUMN IF NOT EXISTS llm_cached_input_tokens int,
+    ADD COLUMN IF NOT EXISTS llm_output_tokens int,
+    ADD COLUMN IF NOT EXISTS tts_chars int;
+
 CREATE TABLE IF NOT EXISTS tool_events (
     id          bigserial PRIMARY KEY,
     call_id     text NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
@@ -74,6 +82,9 @@ CREATE TABLE IF NOT EXISTS prices (
 INSERT INTO prices (key, unit, price_inr, note) VALUES
     ('sarvam.stt',        'per_minute', 0.49,  'Saaras v4 pay-as-you-go'),
     ('sarvam.tts',        'per_char',   0.002, 'Bulbul v4 Flash pay-as-you-go'),
+    ('sarvam.input',      'per_1m_tokens', 10.0, 'Sarvam 105B Conversations, introductory through 2026'),
+    ('sarvam.cached',     'per_1m_tokens', 0.25, 'Sarvam 105B Conversations, introductory through 2026'),
+    ('sarvam.output',     'per_1m_tokens', 25.0, 'Sarvam 105B Conversations, introductory through 2026'),
     ('gemini.input',      'per_1m_tokens', 63.0,  'gemini-3.8-flash, approx INR at 84/USD'),
     ('gemini.output',     'per_1m_tokens', 315.0, 'gemini-3.8-flash, approx INR at 84/USD'),
     ('livekit.agent',     'per_minute', 0.0,   'Free tier: 1,000 agent minutes/month')

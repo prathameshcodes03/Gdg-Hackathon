@@ -35,7 +35,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 _fault: contextvars.ContextVar[str] = contextvars.ContextVar("fault", default="off")
 
-app = FastAPI(title="Bright Smile mock business API", version="0.1.0")
+app = FastAPI(title="Dentora Dental Clinic mock business API", version="0.1.0")
 _lock = threading.Lock()
 
 
@@ -343,7 +343,7 @@ async def business() -> dict[str, Any]:
             }
         )
     return {
-        "name": "Bright Smile Dental",
+        "name": "Dentora Dental Clinic",
         "address": "2nd Floor, City Centre, MG Road, Mangaluru 575003",
         "phone": "+91 824 555 0101",
         "timezone": "Asia/Kolkata",

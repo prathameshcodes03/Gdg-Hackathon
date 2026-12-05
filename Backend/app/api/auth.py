@@ -40,7 +40,8 @@ def register_patient_endpoint(
 ):
     enforce_rate_limit(request, _limiter)
     user = register_patient(
-        db, name=data.name, email=data.email, phone=data.phone, password=data.password
+        db, name=data.name, email=data.email, phone=data.phone,
+        password=data.password, date_of_birth=data.date_of_birth,
     )
     return PatientRegisterResponse(
         message="Patient registered successfully.",

@@ -1,7 +1,7 @@
 [project]
 name = "bright-smile-agent"
 version = "0.1.0"
-description = "LiveKit voice agent for Bright Smile Dental"
+description = "LiveKit voice agent for Dentora Dental Clinic"
 requires-python = ">=3.11,<3.15"
 dependencies = [
     "livekit-agents[sarvam,mcp]>=1.9.1,<2",

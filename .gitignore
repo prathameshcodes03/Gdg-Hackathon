@@ -25,6 +25,10 @@ recordings/
 *.mp3
 *.log
 
+# Committed verification evidence (audio and harness logs are intentional)
+!evidence/**/*.wav
+!evidence/**/*.log
+
 # OS / editor
 .DS_Store
 Thumbs.db

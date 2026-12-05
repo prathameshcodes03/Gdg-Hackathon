@@ -73,6 +73,12 @@ class ForbiddenError(AppError):
     message = "You do not have permission to perform this action."
 
 
+class ServiceUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "SERVICE_UNAVAILABLE"
+    message = "This service is not configured on the server."
+
+
 def _envelope(code: str, message: str, details: dict | None = None) -> dict:
     body = {"error": {"code": code, "message": message}}
     if details:

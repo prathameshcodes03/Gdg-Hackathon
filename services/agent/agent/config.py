@@ -67,9 +67,35 @@ class Settings(BaseSettings):
     sarvam_stt_model: str = "saaras:v4"
     sarvam_stt_mode: str = "codemix"
     sarvam_stt_stream_type: str = "fast"
+    # Server-side VAD. Sarvam's LiveKit production guide recommends, for clean
+    # WebRTC/headset audio: silence 300 ms, min speech 80 ms, onset threshold
+    # 0.5, prefix padding 300 ms. The 500 ms server default adds avoidable dead
+    # air because LiveKit's endpointing delay is applied on top of it.
+    sarvam_stt_endpointing: str = "vad"
+    sarvam_stt_sample_rate: int = 16000
+    sarvam_stt_vad_min_silence_ms: int = 300
+    sarvam_stt_vad_min_speech_ms: int = 80
+    sarvam_stt_vad_sot_threshold: float = 0.5
+    sarvam_stt_vad_prefix_padding_ms: int = 300
+    # Domain vocabulary hint (Sarvam `prompt`); improves recognition of clinic
+    # names and service terms without changing the model.
+    sarvam_stt_prompt: str = (
+        "Dentora Dental Clinic, Mangaluru. Services: cleaning, root canal, "
+        "extraction, braces, dental implant. Callers may speak Indian English "
+        "or mix Hindi and English."
+    )
     sarvam_tts_model: str = "bulbul:v4-flash"
     sarvam_tts_language: str = "en-IN"
     sarvam_tts_speaker: str = "simran_en_customer"
+    # Naturalness/prosody. 0.95 is Sarvam's own LiveKit starting point; it is
+    # within the documented 0.5-2.0 range for both bulbul:v3 and v4-flash.
+    sarvam_tts_pace: float = 0.95
+    sarvam_tts_sample_rate: int = 24000
+    sarvam_tts_output_codec: str = "linear16"
+    # Start synthesis after a short buffer (Sarvam range 30-200) while keeping
+    # sentence-level chunks for stable prosody (range 50-500).
+    sarvam_tts_min_buffer_size: int = 30
+    sarvam_tts_max_chunk_length: int = 150
 
     # LLM. Sarvam is the default so the conversation LLM matches the Sarvam
     # STT/TTS stack; Google and Groq remain explicit opt-in overrides.
@@ -82,6 +108,14 @@ class Settings(BaseSettings):
     # model if tool calling or context needs it.
     sarvam_llm_model: str = "sarvam-105b-conversations"
     sarvam_llm_base_url: str = "https://api.sarvam.ai/v1"
+    # Sarvam accepts temperature 0-2 (default 0.5 with reasoning on, 0.2 with
+    # reasoning off) and max_tokens up to the plan ceiling (default 2048).
+    # 0.4 keeps booking wording stable without making it sound canned; 512 is a
+    # ceiling, not a target: the prompt still asks for one or two short
+    # sentences, so normal turns finish far below it while runaway monologues
+    # cannot consume the caller's turn.
+    sarvam_llm_temperature: float = 0.4
+    sarvam_llm_max_tokens: int = 512
     google_api_key: str = ""
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
@@ -101,6 +135,26 @@ class Settings(BaseSettings):
     embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
     kb_match_threshold: float = 0.55
+
+    # Turn handling / response pacing. These are applied on the DentalAgent, so
+    # they override the AgentSession defaults without changing main.py.
+    # Human turn transitions cluster near 0-200 ms (Heldner & Edlund 2010;
+    # Levinson & Torreira 2015), but the semantic end-of-turn model still needs
+    # a floor after speech. 0.22 s is Sarvam's own LiveKit starting point; it
+    # stacks with the 300 ms server VAD above. The cap keeps long pauses from
+    # turning into dead air without cutting off a caller who is mid-thought.
+    turn_endpointing_min_delay: float = 0.22
+    turn_endpointing_max_delay: float = 2.0
+    # Adaptive interruption classifies short overlapping "mm-hmm"/"right" as a
+    # backchannel and keeps the agent speaking; explicit yes/no barge-ins still
+    # pass through. It requires VAD, so this worker keeps LiveKit's default VAD.
+    turn_interruption_enabled: bool = True
+    turn_interruption_mode: str = "adaptive"
+    # Preemptive LLM generation removes dead air before the turn is committed.
+    # Preemptive TTS stays off: speaking a reply that is discarded when the
+    # caller keeps talking is a false start, not a natural turn.
+    turn_preemptive_generation: bool = True
+    turn_preemptive_tts: bool = False
 
     # Safety / observability
     confirmation_secret: str = "dev-change-me"

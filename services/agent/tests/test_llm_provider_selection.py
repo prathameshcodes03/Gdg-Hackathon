@@ -78,6 +78,8 @@ def test_build_llm_sarvam_uses_openai_adapter(
         "model": "sarvam-105b-conversations",
         "api_key": "sarvam-test-key",
         "base_url": "https://api.sarvam.ai/v1",
+        "temperature": 0.4,
+        "max_completion_tokens": 512,
     }
 
 

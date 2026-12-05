@@ -1,0 +1,7 @@
+# Artifacts produced by the paid live harness.
+evidence/
+audio/
+worker_logs/
+run.log
+stdout*.log
+__pycache__/

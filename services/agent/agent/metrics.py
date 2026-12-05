@@ -11,11 +11,15 @@ import json
 import logging
 import threading
 import weakref
+from dataclasses import dataclass
 from typing import Any
 
 import asyncpg
 
-from .config import get_settings
+from livekit.agents.llm import ChatMessage
+from livekit.agents.metrics import AgentSessionUsage, LLMModelUsage, STTModelUsage, TTSModelUsage
+
+from .config import Settings, get_settings
 
 logger = logging.getLogger("agent.metrics")
 
@@ -24,6 +28,19 @@ STT_INR_PER_MINUTE = 0.49
 TTS_INR_PER_CHAR = 0.002
 GEMINI_INR_PER_1M_INPUT = 63.0
 GEMINI_INR_PER_1M_OUTPUT = 315.0
+SARVAM_INR_PER_1M_INPUT = 10.0
+SARVAM_INR_PER_1M_CACHED = 0.25
+SARVAM_INR_PER_1M_OUTPUT = 25.0
+
+
+@dataclass(frozen=True)
+class CallUsage:
+    stt_audio_ms: int
+    llm_input_tokens: int
+    llm_cached_input_tokens: int
+    llm_output_tokens: int
+    tts_chars: int
+    cost_inr: float
 
 # LiveKit's threaded job executor (used on Windows) runs each job in a new
 # thread with its own event loop. asyncpg pools and asyncio locks are bound to
@@ -115,18 +132,30 @@ async def _get_pool() -> asyncpg.Pool | None:
     return state.pool
 
 
-def estimate_cost(
-    *,
-    stt_seconds: float = 0,
-    tts_chars: int = 0,
-    tokens_in: int = 0,
-    tokens_out: int = 0,
-) -> float:
-    return (
-        (stt_seconds / 60.0) * STT_INR_PER_MINUTE
-        + tts_chars * TTS_INR_PER_CHAR
-        + tokens_in * GEMINI_INR_PER_1M_INPUT / 1_000_000
-        + tokens_out * GEMINI_INR_PER_1M_OUTPUT / 1_000_000
+def summarize_usage(usage: AgentSessionUsage, settings: Settings) -> CallUsage:
+    models = usage.model_usage
+    stt_seconds = sum(model.audio_duration for model in models if isinstance(model, STTModelUsage))
+    tts_chars = sum(model.characters_count for model in models if isinstance(model, TTSModelUsage))
+    tokens_in = sum(model.input_tokens for model in models if isinstance(model, LLMModelUsage))
+    tokens_out = sum(model.output_tokens for model in models if isinstance(model, LLMModelUsage))
+    cached = min(tokens_in, sum(model.input_cached_tokens for model in models if isinstance(model, LLMModelUsage)))
+    llm_cost = 0.0
+    if settings.llm_provider_name == "sarvam":
+        llm_cost = (
+            (tokens_in - cached) * SARVAM_INR_PER_1M_INPUT
+            + cached * SARVAM_INR_PER_1M_CACHED
+            + tokens_out * SARVAM_INR_PER_1M_OUTPUT
+        ) / 1_000_000
+    elif settings.llm_provider_name == "google":
+        llm_cost = (tokens_in * GEMINI_INR_PER_1M_INPUT + tokens_out * GEMINI_INR_PER_1M_OUTPUT) / 1_000_000
+    tts_rate = 0.003 if settings.sarvam_tts_model == "bulbul:v3" else TTS_INR_PER_CHAR
+    return CallUsage(
+        stt_audio_ms=round(stt_seconds * 1000),
+        llm_input_tokens=tokens_in,
+        llm_cached_input_tokens=cached,
+        llm_output_tokens=tokens_out,
+        tts_chars=tts_chars,
+        cost_inr=stt_seconds / 60 * STT_INR_PER_MINUTE + tts_chars * tts_rate + llm_cost,
     )
 
 
@@ -148,56 +177,40 @@ async def start_call(call_id: str, room_name: str | None = None) -> None:
         logger.warning("start_call failed: %s", exc)
 
 
-async def record_turn(
-    call_id: str,
-    *,
-    turn_index: int,
-    role: str,
-    text: str = "",
-    stt_final_ms: int | None = None,
-    llm_ttft_ms: int | None = None,
-    llm_total_ms: int | None = None,
-    tts_ttfb_ms: int | None = None,
-    audio_ms: int | None = None,
-    tokens_in: int | None = None,
-    tokens_out: int | None = None,
-    chars_spoken: int | None = None,
-) -> None:
+def _milliseconds(seconds: float | None) -> int | None:
+    return round(seconds * 1000) if seconds is not None and seconds >= 0 else None
+
+
+async def record_turns(call_id: str, items: list) -> None:
     pool = await _get_pool()
     if pool is None:
         return
-    cost = estimate_cost(
-        stt_seconds=(stt_final_ms or 0) / 1000.0,
-        tts_chars=chars_spoken or 0,
-        tokens_in=tokens_in or 0,
-        tokens_out=tokens_out or 0,
-    )
+    rows = []
+    for index, item in enumerate(items, 1):
+        if not isinstance(item, ChatMessage) or item.role not in {"user", "assistant"}:
+            continue
+        report = item.metrics
+        rows.append((
+            call_id, index, "agent" if item.role == "assistant" else "user",
+            (item.text_content or "").strip(),
+            _milliseconds(report.get("transcription_delay")),
+            _milliseconds(report.get("llm_node_ttft")),
+            _milliseconds(report.get("tts_node_ttfb")),
+            _milliseconds(report.get("e2e_latency")),
+        ))
     try:
-        await pool.execute(
+        await pool.executemany(
             """
             INSERT INTO turns (
                 call_id, turn_index, role, text, stt_final_ms, llm_ttft_ms,
-                llm_total_ms, tts_ttfb_ms, audio_ms, tokens_in, tokens_out,
-                chars_spoken, cost_inr
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+                tts_ttfb_ms, e2e_latency_ms
+            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
             ON CONFLICT (call_id, turn_index, role) DO NOTHING
             """,
-            call_id,
-            turn_index,
-            role,
-            text,
-            stt_final_ms,
-            llm_ttft_ms,
-            llm_total_ms,
-            tts_ttfb_ms,
-            audio_ms,
-            tokens_in,
-            tokens_out,
-            chars_spoken,
-            cost,
+            rows,
         )
     except Exception as exc:  # noqa: BLE001
-        logger.warning("record_turn failed: %s", exc)
+        logger.warning("record_turns failed: %s", exc)
 
 
 async def record_tool_event(
@@ -255,7 +268,7 @@ async def _update_call(call_id: str, outcome: str) -> None:
         logger.warning("mark_%s failed: %s", outcome, exc)
 
 
-async def finish_call(call_id: str) -> None:
+async def finish_call(call_id: str, usage: CallUsage | None = None) -> None:
     pool = await _get_pool()
     if pool is None:
         return
@@ -270,12 +283,21 @@ async def finish_call(call_id: str) -> None:
                     WHEN ended_at IS NULL THEN 'abandoned'
                     ELSE outcome
                 END,
-                cost_inr = COALESCE(
-                    (SELECT SUM(cost_inr) FROM turns WHERE call_id = $1), 0
-                )
+                cost_inr = COALESCE($2, cost_inr),
+                stt_audio_ms = COALESCE($3, stt_audio_ms),
+                llm_input_tokens = COALESCE($4, llm_input_tokens),
+                llm_cached_input_tokens = COALESCE($5, llm_cached_input_tokens),
+                llm_output_tokens = COALESCE($6, llm_output_tokens),
+                tts_chars = COALESCE($7, tts_chars)
             WHERE id = $1
             """,
             call_id,
+            usage.cost_inr if usage else None,
+            usage.stt_audio_ms if usage else None,
+            usage.llm_input_tokens if usage else None,
+            usage.llm_cached_input_tokens if usage else None,
+            usage.llm_output_tokens if usage else None,
+            usage.tts_chars if usage else None,
         )
     except Exception as exc:  # noqa: BLE001
         logger.warning("finish_call failed: %s", exc)

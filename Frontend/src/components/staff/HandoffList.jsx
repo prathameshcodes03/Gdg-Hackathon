@@ -3,6 +3,19 @@ import { Headphones } from "lucide-react";
 import { EmptyState } from "../ui/EmptyState";
 import { StatusChip } from "../ui/StatusChip";
 
+const REASON_LABELS = {
+  caller_request: "Caller requested staff",
+  verification_failed: "Identity verification failed",
+  tool_failure: "Workflow tool failed",
+  complex_request: "Complex request",
+};
+
+const STATUS_CHIP = {
+  open: "pending",
+  claimed: "confirmed",
+  closed: "idle",
+};
+
 export function HandoffList({ handoffs = [], selectedId = null, onSelect, loading = false }) {
   if (loading) {
     return (
@@ -19,7 +32,7 @@ export function HandoffList({ handoffs = [], selectedId = null, onSelect, loadin
       <EmptyState
         icon={Headphones}
         title="No active handoff tickets"
-        description="No patients are currently waiting for human staff intervention. Live handoffs require backend LiveKit room-token support."
+        description="When a caller asks for a human, or verification fails twice, a ticket appears here. Staff can join the live LiveKit room."
       />
     );
   }
@@ -28,6 +41,7 @@ export function HandoffList({ handoffs = [], selectedId = null, onSelect, loadin
     <div className="flex flex-col gap-2.5">
       {handoffs.map((h) => {
         const active = selectedId === h.id;
+        const statusKey = String(h.status || "open").toLowerCase();
         return (
           <button
             key={h.id}
@@ -42,24 +56,24 @@ export function HandoffList({ handoffs = [], selectedId = null, onSelect, loadin
           >
             <div className="min-w-0 flex-1">
               <p className="m-0 truncate text-sm font-semibold text-ink">
-                {h.reason || "Human assistance requested"}
+                {REASON_LABELS[h.reason] || h.reason || "Human assistance requested"}
               </p>
               <p className="numeric mt-1 mb-0 text-xs text-muted">
-                {new Date(h.created_at || h.timestamp).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
+                {h.created_at
+                  ? new Date(h.created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "—"}
               </p>
             </div>
             <div className="flex flex-col items-end gap-1.5">
-              <span className="text-xs font-semibold text-ink">
-                Patient {String(h.patient_id || h.id).slice(-4)}
+              <span className="numeric text-xs font-semibold text-ink">
+                Call {String(h.call_id || h.id).slice(-6)}
               </span>
-              {h.status && (
-                <StatusChip variant={h.status} size="small">
-                  {h.status}
-                </StatusChip>
-              )}
+              <StatusChip variant={STATUS_CHIP[statusKey] || "default"} size="small">
+                {statusKey}
+              </StatusChip>
             </div>
           </button>
         );

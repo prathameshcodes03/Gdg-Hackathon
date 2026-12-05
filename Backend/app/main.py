@@ -18,9 +18,12 @@ from app.api import (
     appointments,
     auth,
     availability,
+    calls,
     clinic,
     dentists,
+    handoffs,
     health,
+    livekit,
     patients,
     services,
 )
@@ -78,6 +81,9 @@ def create_app() -> FastAPI:
     app.include_router(admin.router)
     app.include_router(appointments.router)
     app.include_router(agent.router)
+    app.include_router(livekit.router)
+    app.include_router(handoffs.router)
+    app.include_router(calls.router)
 
     return app
 

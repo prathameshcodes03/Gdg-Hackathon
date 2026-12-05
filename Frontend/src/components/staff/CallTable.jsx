@@ -19,10 +19,18 @@ export function CallTable({ calls = [], loading = false, onRowClick }) {
       <EmptyState
         icon={PhoneIncoming}
         title="No call records yet"
-        description="Call logs will appear here once LiveKit voice sessions and call-history persistence are enabled on the backend."
+        description="Start a browser voice call from the Patient Desk. Sessions appear here after the Sarvam worker joins the room and records telemetry."
       />
     );
   }
+
+  const outcomeVariant = {
+    resolved: "confirmed",
+    transferred: "pending",
+    failed: "cancelled",
+    abandoned: "no-show",
+    in_progress: "connecting",
+  };
 
   return (
     <div className="overflow-x-auto">
@@ -30,7 +38,7 @@ export function CallTable({ calls = [], loading = false, onRowClick }) {
         <thead>
           <tr className="border-b border-border bg-surface-soft/50 text-xs font-semibold uppercase tracking-wider text-muted">
             <th className="px-4 py-3">Time</th>
-            <th className="px-4 py-3">Patient</th>
+            <th className="px-4 py-3">Session</th>
             <th className="px-4 py-3">Outcome</th>
             <th className="numeric px-4 py-3">Duration</th>
             <th className="px-4 py-3">Resolution</th>
@@ -59,14 +67,14 @@ export function CallTable({ calls = [], loading = false, onRowClick }) {
                   })}
                 </td>
                 <td className="px-4 py-3.5 font-medium text-ink">
-                  Patient {String(c.patient_id || c.id).slice(-4)}
+                  Session {String(c.id).slice(-6)}
                 </td>
                 <td className="px-4 py-3.5">
                   <StatusChip
-                    variant={outcomeKey === "resolved" ? "confirmed" : "pending"}
+                    variant={outcomeVariant[outcomeKey] || "pending"}
                     size="small"
                   >
-                    {c.outcome || "Pending"}
+                    {String(c.outcome || "pending").replace(/_/g, " ")}
                   </StatusChip>
                 </td>
                 <td className="numeric px-4 py-3.5 text-ink">

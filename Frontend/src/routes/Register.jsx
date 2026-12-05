@@ -10,7 +10,7 @@ import { useToast } from "../components/ui/Toast";
 import { gsap, prefersReducedMotion } from "../lib/motion";
 
 export default function Register() {
-  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "" });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", dateOfBirth: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -74,6 +74,7 @@ export default function Register() {
         email: form.email.trim(),
         phone: form.phone.trim(),
         password: form.password,
+        ...(form.dateOfBirth && { date_of_birth: form.dateOfBirth }),
       });
 
       // Automatically sign in the newly created patient so /call receives a valid JWT.
@@ -227,6 +228,21 @@ export default function Register() {
                   />
                 </Field>
               </div>
+
+              <Field
+                label="Date of birth"
+                htmlFor="reg-date-of-birth"
+                error={errors.dateOfBirth}
+                hint="Optional. Used to verify your identity when you manage appointments by voice."
+              >
+                <Input
+                  id="reg-date-of-birth"
+                  type="date"
+                  value={form.dateOfBirth}
+                  onChange={updateField("dateOfBirth")}
+                  autoComplete="bday"
+                />
+              </Field>
 
               <Field
                 label="Password"

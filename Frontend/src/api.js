@@ -135,4 +135,12 @@ export const ENDPOINTS = {
   appointment: (id) => `/api/appointments/${id}`,
   appointmentReschedule: (id) => `/api/appointments/${id}/reschedule`,
   adminDoctors: "/api/admin/doctors",
+  livekitStatus: "/api/livekit/status",
+  livekitToken: "/api/livekit/token",
+  handoffs: "/api/handoffs",
+  handoff: (id) => `/api/handoffs/${id}`,
+  handoffJoin: (id) => `/api/handoffs/${id}/join`,
+  calls: "/api/calls",
+  call: (id) => `/api/calls/${encodeURIComponent(id)}`,
+  analyticsSummary: "/api/analytics/summary",
 };

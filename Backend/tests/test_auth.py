@@ -1,4 +1,6 @@
 """Authentication tests: shared register/login/me for PATIENT, DOCTOR, ADMIN."""
+from datetime import date
+
 from sqlalchemy import func, select
 
 from app.core.auth import verify_password
@@ -15,6 +17,7 @@ def test_register_patient_success(client, db):
         "email": "Amit@Example.COM",
         "phone": "+91 98765-43210",
         "password": "StrongPassword123",
+        "date_of_birth": "1987-04-12",
     })
     assert r.status_code == 201, r.text
     body = r.json()
@@ -23,10 +26,12 @@ def test_register_patient_success(client, db):
     assert body["user"]["patient_id"] is not None
     assert "password_hash" not in body
     assert "password" not in body
+    assert "date_of_birth" not in body["user"]
     # password stored hashed in DB
     user = db.scalars(select(User).where(User.email == "amit@example.com")).one()
     assert verify_password("StrongPassword123", user.password_hash) is True
     assert user.password_hash != "StrongPassword123"
+    assert user.patient.date_of_birth == date(1987, 4, 12)
 
 
 def test_register_patient_duplicate_email(client, db):

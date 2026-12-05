@@ -1,15 +1,15 @@
-# Bright Smile Dental — Approved Knowledge Base
+# Dentora Dental Clinic — Approved Knowledge Base
 
 ## About the clinic
 
-Bright Smile Dental is a family dental clinic in Mangaluru, Karnataka. We have been
+Dentora Dental Clinic is a family dental clinic in Mangaluru, Karnataka. We have been
 serving patients since 2011. The clinic is led by Dr. Meera Kulkarni (BDS, MDS) and
 Dr. Arjun Shetty (BDS). We see adults and children, and we offer preventive,
 restorative, and cosmetic dentistry.
 
 Address: 2nd Floor, City Centre, MG Road, Mangaluru 575003.
 Phone: +91 824 555 0101.
-Email: hello@brightsmiledental.example.
+Email: hello@dentoradental.example.
 We are on the second floor; a lift is available.
 
 ## Opening hours

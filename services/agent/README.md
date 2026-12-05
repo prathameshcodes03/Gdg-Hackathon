@@ -1,6 +1,6 @@
 # Agent worker
 
-LiveKit Agents 1.9.1 worker for Bright Smile Dental.
+LiveKit Agents 1.9.1 worker for Dentora Dental Clinic.
 
 ## Setup
 
@@ -85,6 +85,41 @@ The optional mock still works offline: `make mock`, then set
   stale dispatches do not accumulate. It preserves an explicit `--room`, and prints
   the chosen room to stderr (the JWT goes to stdout).
 
+### Naturalness and turn timing
+
+The worker follows Sarvam's LiveKit production starting points and the research
+recorded in [`docs/NATURALNESS_EVIDENCE.md`](../../docs/NATURALNESS_EVIDENCE.md):
+
+- **STT VAD** (server-side, `endpointing=vad`): 300 ms end-of-turn silence,
+  80 ms minimum speech, 0.5 onset threshold, 300 ms prefix padding, and a
+  clinic-vocabulary `prompt`. The 300 ms silence replaces Sarvam's 500 ms
+  default so turns do not sit in avoidable dead air; the semantic turn detector
+  still holds a turn when the caller's syntax is incomplete.
+- **TTS prosody**: `pace=0.95`, 24 kHz linear16 output, 30-character first
+  buffer, 150-character sentence chunks. `pace` is the only expressive knob
+  `bulbul:v4-flash` honours (temperature is forced server-side; the expressive
+  markup pipeline is not implemented by this plugin).
+- **LLM**: `temperature=0.4` and a 512-token ceiling. The prompt still asks for
+  one or two short sentences; the ceiling only bounds a runaway monologue.
+- **Turn handling**: `DentalAgent` sets 0.22 s / 2.0 s endpointing, adaptive
+  interruption (so "mm-hmm"/"right" backchannels do not stop the agent), and
+  preemptive LLM generation with preemptive TTS off. These are per-agent
+  overrides, so `main.py`'s `AgentSession` setup is unchanged.
+
+The bounded TTS check (four requests, one short paragraph) is:
+
+```bash
+cd services/agent
+python scripts/naturalness_probe.py
+```
+
+It retains the `pace=1.0` vs configured `SARVAM_TTS_PACE` WAV pair plus wide
+0.75/1.25 calibration clips under `recordings/naturalness/`, and fails only if a
+clip is silent or the calibration is not monotonic. The 0.05 production step is
+near the provider's take-to-take timing noise, so the pair is listening evidence
+and the wide anchors are the bounded statistical check. It never prints the API
+key. Use `--output-dir` to choose where the WAVs and `manifest.json` land.
+
 ## Preflight
 
 `scripts/preflight.py` is offline and deterministic by default. It validates the
@@ -142,6 +177,14 @@ contract: identity, confirmation gating, single-use confirmation grants,
 idempotent retries, slot races, cross-patient access, cancellation, rescheduling,
 handoffs, and fault injection.
 
+For a real end-to-end pass — LiveKit Cloud, Sarvam STT/LLM/TTS, the FastAPI
+gateway, and Neon — run `tests/live_verification/driver.py` from the repository
+root; see [the live verification README](tests/live_verification/README.md).
+It covers the nine challenge scenarios (hours, out-of-KB refusal, protected
+information, Hinglish, noise, barge-in, handoff, API timeout, slot race), writes
+per-scenario audio and checks, makes paid provider calls, and deletes its
+synthetic fixtures.
+
 ## Structure
 
 ```
@@ -156,6 +199,7 @@ scripts/apply_agent_schema.py  Apply db/migrations/0002_agent.sql (pgvector)
 scripts/ingest_kb.py   Chunk + embed + upsert
 scripts/preflight.py   Offline config checks; --live for bounded provider probes
 scripts/mint_token.py  Dev room token with agent dispatch (unique room by default)
+tests/live_verification/  Live WebRTC scenario harness (paid providers; deletes fixtures)
 ```
 
 ## LiveKit Cloud deploy
@@ -180,7 +224,5 @@ Dockerfile; the agent registers as `dental-agent`.
   client extracts `message` and still accepts the mock's `{"detail":...}`.
 - `sarvam.STTRealtime` / `sarvam.TTS` and `google.LLM` were constructed successfully
   against `livekit-plugins-sarvam 1.9.1` / `livekit-plugins-google 1.9.1`.
-- `ctx.add_shutdown_callback(agent.finalize)` accepts a no-arg coroutine, which
-  matches `finalize` in LiveKit 1.9.1.
-- Per-turn latency/token fields are schema-ready; wire them from LiveKit usage events
-  once audio is live.
+- The shutdown callback closes the LiveKit session and persists per-turn timing
+  and provider usage. Staff analytics reads those measurements from Neon.

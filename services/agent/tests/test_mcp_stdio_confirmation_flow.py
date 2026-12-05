@@ -385,7 +385,7 @@ async def test_agent_issued_confirmation_books_through_real_mcp_subprocess(
             google_api_key="",
         )
         agent = DentalAgent(call_id=call_id, settings=settings)
-        summary = f"Book {service['name']} at Bright Smile Dental Clinic."
+        summary = f"Book {service['name']} at Dentora Dental Clinic."
 
         armed = await agent.prepare_action(
             None,
@@ -419,6 +419,9 @@ async def test_agent_issued_confirmation_books_through_real_mcp_subprocess(
             service_id=service_id,
             slot_id=slot_id,
         )
+        assert agent.handle_transcript("Okay.") == "none"
+        assert agent.handle_transcript("Right.") == "none"
+        assert agent.handle_transcript("Yes if it's Friday.") == "none"
         assert agent.handle_transcript("yes, please book it") == "confirmation_granted"
         assert agent.state.confirmed is True
 

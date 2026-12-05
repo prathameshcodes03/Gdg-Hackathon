@@ -135,6 +135,33 @@ differing existing DOB is `409`). Confirmation references bind the verified pati
 id and the exact action target. Handoff tickets use the additive
 `handoff_tickets` table from migration `0004`.
 
+### Live voice transport & staff console
+
+The browser never holds `LIVEKIT_API_SECRET`; it asks the backend for a
+short-lived room token. Caller tokens dispatch the worker registered as
+`LIVEKIT_AGENT_NAME` (`dental-agent`).
+
+- `GET /api/livekit/status` — public readiness (`configured`, `agent_name`)
+- `POST /api/livekit/token` — Bearer JWT; creates a per-user room
+  (`call-u<user_id>-...`) and returns `{url, token, room_name, identity}`.
+  A requested room must be inside the caller's own namespace, otherwise `403`.
+- `GET /api/handoffs` — `DOCTOR`/`ADMIN`; active queue (`include_closed=true` for all)
+- `POST /api/handoffs` — Bearer JWT; caller "Human help"; idempotent per live call
+  and restricted to the caller's own room namespace
+- `PATCH /api/handoffs/{id}` — `DOCTOR`/`ADMIN`; set `open` / `claimed` / `closed`
+- `POST /api/handoffs/{id}/join` — `DOCTOR`/`ADMIN`; verifies the LiveKit room still
+  exists **and has participants** before minting a supervisor token and claiming
+  the ticket. A dead room returns `409` and leaves the ticket untouched.
+- `GET /api/calls` — `DOCTOR`/`ADMIN`; agent-owned `calls` rows (read-only)
+- `GET /api/calls/{call_id}` — call row + turns + handoff tickets
+- `GET /api/analytics/summary` — measured calls, outcomes, cost, and P95 latency
+  from `turns.e2e_latency_ms` (never derived from TTFT + TTFB)
+
+Voice endpoints fail closed with `503` when `LIVEKIT_URL`,
+`LIVEKIT_API_KEY` or `LIVEKIT_API_SECRET` is missing. The supervisor identity is
+`staff:<user_id>`, which the worker recognizes to pause the AI while a human is
+present.
+
 ## 7. Authentication & Authorization
 
 ### Password hashing & JWT
@@ -176,6 +203,10 @@ Copy `.env.example` → `.env` (git-ignored):
 - `CONFIRMATION_SECRET` (must match the agent worker's value; a strong secret is
   required when `ENVIRONMENT=production` — the known `dev-change-me` default is
   rejected), `AGENT_IDENTITY_TTL_SECONDS`
+- `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (required for browser
+  voice and staff supervisor tokens), `LIVEKIT_AGENT_NAME` (default
+  `dental-agent`), `LIVEKIT_DEPLOYMENT` (optional LiveKit Cloud deployment),
+  `LIVEKIT_TOKEN_TTL_SECONDS` (default `900`)
 
 The backend loads `.env` then the repo-root `../.env` (the last file wins), so a
 single root `.env` can serve both the backend and the agent worker. Environment
