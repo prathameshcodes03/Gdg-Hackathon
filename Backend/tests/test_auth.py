@@ -6,11 +6,11 @@ from app.core.database import make_session_factory
 from app.core.exceptions import ConflictError
 from app.models.user import User
 from app.services.auth_service import register_dentist_by_admin, register_patient
-from tests._helpers import make_admin, make_dentist_with_user, make_patient_with_user
+from tests._helpers import make_admin, make_dentist_with_user, make_patient_with_user, register_verified
 
 
 def test_register_patient_success(client, db):
-    r = client.post("/api/auth/register", json={
+    r = register_verified(client, {
         "name": "Amit Sharma",
         "email": "Amit@Example.COM",
         "phone": "+91 98765-43210",
@@ -31,25 +31,25 @@ def test_register_patient_success(client, db):
 
 def test_register_patient_duplicate_email(client, db):
     make_patient_with_user(db, email="dup@example.invalid")
-    r1 = client.post("/api/auth/register", json={
+    r1 = register_verified(client, {
         "name": "A", "email": "dup@example.invalid", "phone": "+919876543221", "password": "StrongPassword123",
     })
     assert r1.status_code == 409
-    r2 = client.post("/api/auth/register", json={
+    r2 = register_verified(client, {
         "name": "A", "email": "DUP@EXAMPLE.INVALID", "phone": "+919876543222", "password": "StrongPassword123",
     })
     assert r2.status_code == 409  # case-insensitive duplicate
 
 
 def test_register_invalid_email(client):
-    r = client.post("/api/auth/register", json={
+    r = register_verified(client, {
         "name": "A", "email": "not-an-email", "phone": "+919876543210", "password": "StrongPassword123",
     })
     assert r.status_code == 422
 
 
 def test_register_weak_password(client):
-    r = client.post("/api/auth/register", json={
+    r = register_verified(client, {
         "name": "A", "email": "weak@example.invalid", "phone": "+919876543210", "password": "short",
     })
     assert r.status_code == 400
@@ -62,7 +62,7 @@ def test_register_missing_fields(client):
 
 def test_register_public_role_escalation_rejected(client):
     # No role field exists; server forces PATIENT.
-    r = client.post("/api/auth/register", json={
+    r = register_verified(client, {
         "name": "A", "email": "esc@example.invalid", "phone": "+919876543210", "password": "StrongPassword123",
     })
     assert r.status_code == 201
@@ -270,7 +270,7 @@ def test_login_unknown_email_weak_password_matches_401_format(client, db):
 
 
 def test_register_patient_invalid_phone_returns_400(client):
-    r = client.post("/api/auth/register", json={
+    r = register_verified(client, {
         "name": "Bad Phone",
         "email": "badphone@example.invalid",
         "phone": "abc",

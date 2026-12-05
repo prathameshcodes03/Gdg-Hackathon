@@ -170,9 +170,42 @@ Import `Backend/postman/AI_Dental_Clinic_Receptionist.postman_collection.json` a
 3. Login requests automatically populate `patient_token`, `doctor_token`, and `admin_token` environment variables; legacy endpoints use `patient_access_token`.
 
 ## 12. Known limitations (MVP)
-- No refresh tokens, token revocation/logout blocklist, email verification, or password-reset flow.
+- No refresh tokens, token revocation/logout blocklist, or password-reset flow.
 - In-memory sliding-window rate limiting is single-process only (not distributed across workers/instances).
 - `init_db()` still executes on FastAPI startup alongside Alembic migrations.
 - No endpoints yet for `COMPLETED` / `NO_SHOW` transitions, doctor schedule editing, or listing a patient's appointments.
 - Audit logs do not enforce cryptographic immutability.
 - Live Neon execution and Postman runner execution must be verified against your target Neon branch/environment.
+
+
+## Registration email delivery (Brevo)
+
+Registration OTP messages are sent by the FastAPI backend through Brevo's transactional email API (`POST https://api.brevo.com/v3/smtp/email`). The API key and sender configuration belong only in `Backend/.env`; never put them in Vite variables or frontend code.
+
+1. Create or sign in to a Brevo account and enable transactional email for the account.
+2. In **Settings → Senders, Domains & IPs**, add the exact sender address you plan to use (for example, `no-reply@your-domain.example`) and complete the verification email Brevo sends. Authenticate the sending domain in Brevo for production deliverability. The address configured below must be a verified sender.
+3. In **Settings → SMTP & API → API keys**, create a v3 API key and copy it when shown. Keep it private. Brevo documents API key creation [here](https://help.brevo.com/hc/en-us/articles/40159485019794-Create-and-manage-your-API-keys) and sender verification [here](https://developers.brevo.com/docs/getting-started-with-senders-and-domains).
+4. Set these backend-only variables in `Backend/.env`:
+
+   ```dotenv
+   BREVO_API_KEY=your-v3-api-key
+   BREVO_SENDER_EMAIL=no-reply@your-domain.example
+   BREVO_SENDER_NAME=Dentora
+   ```
+
+5. Restart the backend and test registration with an inbox you control. Delivery is not considered configured until the credentials and verified sender are present and a real message has been received.
+
+The integration uses Brevo's [transactional email API](https://developers.brevo.com/docs/send-a-transactional-email), has a 10-second request timeout, and returns a safe delivery error without logging API keys, OTPs, or provider response bodies. Automated tests mock the HTTP call.
+
+
+## Profile avatars (ImageKit)
+
+The backend signs direct browser uploads; the ImageKit private key never leaves FastAPI. Configure these values only in `Backend/.env` (the frontend receives only the public key, URL endpoint, and short-lived upload authentication values):
+
+```dotenv
+IMAGEKIT_PUBLIC_KEY=public_xxx
+IMAGEKIT_PRIVATE_KEY=private_xxx
+IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/your_imagekit_id
+```
+
+In the ImageKit dashboard, open **Developer Options → API Keys** to copy the Public Key and Private Key, and open **URL-endpoints** to copy the URL endpoint. Restart the backend after setting them. The backend issues one-time upload challenges, checks ImageKit file metadata (file type, size, exact per-upload name and avatar folder), saves only the URL and file ID, and then attempts to remove any replaced asset. ImageKit upload authentication is signed server-side; see the [ImageKit JavaScript integration guide](https://imagekit.io/docs/integration/javascript) and [API overview](https://imagekit.io/docs/api-overview).

@@ -20,6 +20,7 @@ from app.api import (
     dentists,
     health,
     patients,
+    profile,
     services,
 )
 from app.core.config import get_settings
@@ -57,7 +58,7 @@ def create_app() -> FastAPI:
             CORSMiddleware,
             allow_origins=cors_origins,
             allow_credentials=True,
-            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Authorization", "Content-Type", "X-Patient-Token"],
         )
 
@@ -73,6 +74,7 @@ def create_app() -> FastAPI:
     app.include_router(availability.router)
     app.include_router(patients.router)
     app.include_router(auth.router)
+    app.include_router(profile.router)
     app.include_router(admin.router)
     app.include_router(appointments.router)
 

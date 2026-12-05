@@ -67,6 +67,18 @@ class DatabaseError(AppError):
     message = "A database error occurred. Please try again."
 
 
+class EmailDeliveryError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "EMAIL_DELIVERY_UNAVAILABLE"
+    message = "Email delivery is unavailable. Please try again later."
+
+
+class ImageStorageError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "IMAGE_STORAGE_UNAVAILABLE"
+    message = "Profile image storage is unavailable. Please try again later."
+
+
 class ForbiddenError(AppError):
     status_code = status.HTTP_403_FORBIDDEN
     code = "FORBIDDEN"

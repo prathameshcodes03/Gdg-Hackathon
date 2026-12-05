@@ -1,9 +1,9 @@
-"""Idempotent demo seed.
+"""Idempotent clinic seed.
 
-Run repeatedly safely. Creates ONE demo clinic, multiple dentists with
-different specializations, individual schedules, configurable demo services.
-No real patient information. Demo prices/durations are NOT official clinical
-facts; they are clearly identified demo values and fully configurable.
+Run repeatedly safely. Creates ONE clinic, multiple dentists with
+different specializations, individual schedules, and configurable services.
+No real patient information. Configured prices/durations are sample clinic
+values and fully configurable.
 """
 from datetime import time
 
@@ -15,8 +15,10 @@ from app.models.clinic import Clinic
 from app.models.dentist import Dentist, DentistSchedule
 from app.models.service import Service
 
-DEMO_CLINIC_NAME = "BrightSmile Dental Clinic (DEMO)"
+CLINIC_NAME = "Dentora Dental Clinic"
+LEGACY_CLINIC_NAME = "BrightSmile Dental Clinic (DEMO)"
 CLINIC_TIMEZONE = "Asia/Kolkata"
+
 
 # working_day: 1=Mon .. 7=Sun
 def _sched(weekday, start, end, brk_start=None, brk_end=None):
@@ -34,14 +36,16 @@ def seed() -> None:
     init_db()
     db = SessionLocal()
     try:
-        # ---- Clinic (get-or-create) ----
-        clinic = db.scalars(select(Clinic).where(Clinic.name == DEMO_CLINIC_NAME)).first()
+        # ---- Clinic (get-or-create, migrating legacy seeded name if present) ----
+        clinic = db.scalars(
+            select(Clinic).where(Clinic.name.in_([CLINIC_NAME, LEGACY_CLINIC_NAME]))
+        ).first()
         if clinic is None:
             clinic = Clinic(
-                name=DEMO_CLINIC_NAME,
-                address="Demo Street, Demo City (no real address)",
+                name=CLINIC_NAME,
+                address="120 Wellness Avenue, Suite 204",
                 contact_number="+91-0000000000",
-                email="demo@example.invalid",
+                email="care@dentoraclinic.example",
                 timezone=CLINIC_TIMEZONE,
                 opening_hours=time(9, 0),
                 closing_hours=time(18, 0),
@@ -50,19 +54,26 @@ def seed() -> None:
             )
             db.add(clinic)
             db.flush()
+        else:
+            if clinic.name == LEGACY_CLINIC_NAME:
+                clinic.name = CLINIC_NAME
+            if clinic.address and "demo" in clinic.address.lower():
+                clinic.address = "120 Wellness Avenue, Suite 204"
+            if clinic.email and "demo" in clinic.email.lower():
+                clinic.email = "care@dentoraclinic.example"
 
         # ---- Dentists (get-or-create by name) ----
         dentists = [
             {
                 "full_name": "Dr. Ananya Mehta",
                 "specialization": "General Dentistry",
-                "description": "DEMO dentist; general dental care. Not clinical advice.",
+                "description": "General dental care and routine checkups.",
                 "schedules": [_sched(d, "09:00", "18:00", "13:00", "14:00") for d in range(1, 6)],
             },
             {
                 "full_name": "Dr. Rohan Verma",
                 "specialization": "Orthodontics",
-                "description": "DEMO dentist; braces/orthodontics. Not clinical advice.",
+                "description": "Orthodontic care and braces consultations.",
                 "schedules": [
                     _sched(1, "10:00", "16:00", "13:00", "13:30"),
                     _sched(3, "10:00", "16:00", "13:00", "13:30"),
@@ -72,7 +83,7 @@ def seed() -> None:
             {
                 "full_name": "Dr. Priya Nair",
                 "specialization": "Oral Surgery",
-                "description": "DEMO dentist; oral surgery. Not clinical advice.",
+                "description": "Oral surgery and extraction consultations.",
                 "schedules": [
                     _sched(2, "09:00", "15:00", "12:00", "12:30"),
                     _sched(4, "09:00", "15:00", "12:00", "12:30"),
@@ -96,17 +107,20 @@ def seed() -> None:
                 for sch in d["schedules"]:
                     sch.dentist_id = dentist.id
                     db.add(sch)
+            elif existing.description and "demo" in existing.description.lower():
+                existing.description = d["description"]
 
-        # ---- Services (get-or-create by name); DEMO values, not official ----
+        # ---- Services (get-or-create by name) ----
         services = [
-            ("Dental consultation", "DEMO administrative consultation slot.", 30, "500.00", None),
-            ("Teeth cleaning", "DEMO routine cleaning slot.", 45, "1000.00", None),
-            ("Dental filling consultation", "DEMO filling consultation slot.", 30, "800.00", "General Dentistry"),
-            ("Braces consultation", "DEMO orthodontic consultation slot.", 45, "1500.00", "Orthodontics"),
-            ("Tooth extraction consultation", "DEMO extraction consultation slot.", 30, "1200.00", "Oral Surgery"),
+            ("Dental consultation", "Standard dental consultation slot.", 30, "500.00", None),
+            ("Teeth cleaning", "Routine teeth cleaning slot.", 45, "1000.00", None),
+            ("Dental filling consultation", "Dental filling consultation slot.", 30, "800.00", "General Dentistry"),
+            ("Braces consultation", "Orthodontic consultation slot.", 45, "1500.00", "Orthodontics"),
+            ("Tooth extraction consultation", "Extraction consultation slot.", 30, "1200.00", "Oral Surgery"),
         ]
         for name, desc, duration, price, req in services:
-            if db.scalars(select(Service).where(Service.name == name)).first() is None:
+            existing_svc = db.scalars(select(Service).where(Service.name == name)).first()
+            if existing_svc is None:
                 db.add(
                     Service(
                         name=name,
@@ -117,6 +131,8 @@ def seed() -> None:
                         active=True,
                     )
                 )
+            elif existing_svc.description and "demo" in existing_svc.description.lower():
+                existing_svc.description = desc
 
         db.commit()
     finally:
@@ -125,4 +141,4 @@ def seed() -> None:
 
 if __name__ == "__main__":
     seed()
-    print("Seed complete (idempotent). Demo data only.")
+    print("Seed complete (idempotent).")

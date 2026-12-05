@@ -85,3 +85,20 @@ def make_dentist_with_user(db, name="Dr. X", spec="General Dentistry", phone="+9
 
 def make_admin(db, email="admin@example.invalid", password="AdminPass123"):
     return make_user(db, role="ADMIN", email=email, password=password)
+_TEST_OTPS = {}
+
+
+def set_test_otp(email, code):
+    _TEST_OTPS[email.lower()] = code
+
+
+def register_verified(client, payload):
+    email = payload["email"].strip().lower()
+    sent = client.post("/api/auth/register/request-otp", json={"email": email})
+    if sent.status_code != 200:
+        return sent
+    code = _TEST_OTPS[email]
+    verified = client.post("/api/auth/register/verify-otp", json={"email": email, "code": code})
+    if verified.status_code != 200:
+        return verified
+    return client.post("/api/auth/register", json={**payload, "verification_token": verified.json()["verification_token"]})

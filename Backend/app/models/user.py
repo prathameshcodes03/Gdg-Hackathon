@@ -68,6 +68,8 @@ class User(Base):
         onupdate=lambda: datetime.now(timezone.utc),
     )
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    avatar_file_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     # One-directional navigation: user -> profile. No back_populates to avoid
     # circular imports between user.py and patient.py / dentist.py.

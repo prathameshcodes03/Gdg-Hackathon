@@ -50,6 +50,16 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 30
 
+    # Brevo transactional email delivery for registration verification codes.
+    brevo_api_key: str | None = None
+    brevo_sender_email: str | None = None
+    brevo_sender_name: str = "Dentora"
+
+    # ImageKit client upload signing and private asset management.
+    imagekit_public_key: str | None = None
+    imagekit_private_key: str | None = None
+    imagekit_url_endpoint: str | None = None
+
     # Optional admin bootstrap credentials (used only by `python -m app.cli bootstrap-admin`).
     admin_email: str | None = None
     admin_password: str | None = None

@@ -8,19 +8,36 @@ test branch). Requires a running PostgreSQL.
 import os
 import uuid
 from datetime import time
+from urllib.parse import urlsplit
 
 import pytest
 
 # ---- configure before importing app ----
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 
-_TEST_URL = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL")
+_TEST_URL = os.environ.get("TEST_DATABASE_URL")
 if not _TEST_URL:
     raise RuntimeError(
-        "PostgreSQL test DATABASE_URL required (set TEST_DATABASE_URL or DATABASE_URL); no SQLite."
+        "A separate disposable PostgreSQL TEST_DATABASE_URL is required; DATABASE_URL is never used for tests."
     )
 if _TEST_URL.strip().lower().startswith("sqlite"):
     raise RuntimeError("SQLite is not supported for tests; use PostgreSQL.")
+_test_host = urlsplit(_TEST_URL.replace("+psycopg", "")).hostname
+_test_host_normalized = (_test_host or "").strip().lower()
+if (
+    not _test_host_normalized
+    or "<" in _test_host_normalized
+    or ">" in _test_host_normalized
+    or _test_host_normalized.startswith("real_")
+    or _test_host_normalized.startswith("actual_")
+    or _test_host_normalized in {
+        "host", "your-host", "your_postgres_host", "example.com", "localhost.invalid",
+        "disposable-postgres-host", "real_host", "actual_host",
+    }
+):
+    raise RuntimeError(
+        "TEST_DATABASE_URL contains a placeholder host. Set it to a real, disposable PostgreSQL test database; never use the production DATABASE_URL."
+    )
 os.environ["DATABASE_URL"] = _TEST_URL
 os.environ.setdefault("TEST_DATABASE_URL", _TEST_URL)
 
@@ -101,8 +118,15 @@ def db():
 
 
 @pytest.fixture()
-def client(db):
+def client(db, monkeypatch):
     from fastapi.testclient import TestClient
+    import app.services.auth_service as auth_service
+    from tests._helpers import set_test_otp
+
+    def fake_send(email, code):
+        set_test_otp(email, code)
+
+    monkeypatch.setattr(auth_service, "send_verification_email", fake_send)
 
     app = create_app()
     # Each HTTP request gets its own session (reads committed data). The test
