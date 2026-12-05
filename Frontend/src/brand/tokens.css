@@ -1,0 +1,57 @@
+/*
+ * Dentora brand design tokens.
+ * Semantic CSS variables — primary brand color Dental Teal (#0E7C7B).
+ */
+:root {
+  color-scheme: light;
+
+  /* Fonts */
+  --font-ui: "Figtree", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-display: "Zen Maru Gothic", "Noto Sans Devanagari", Georgia, serif;
+
+  /* Palette */
+  --canvas: #F8F7F4;
+  --surface: #FFFFFF;
+  --surface-soft: #F0EFEB;
+  --ink: #1C2320;
+  --muted: #59645F;
+  --border: #E2E5DF;
+  --control-border: #C5CCC6;
+  --primary: #0E7C7B;
+  --on-primary: #FFFFFF;
+  --primary-hover: #0B6261;
+  --primary-soft: #E4F3F2;
+  --warm-soft: #F8E4D5;
+  --success: #1D6B4B;
+  --success-soft: #E5F4EC;
+  --warning: #8A540E;
+  --warning-soft: #FFF1D9;
+  --danger: #B42D3C;
+  --danger-soft: #FCEAED;
+  --focus: #0E7C7B;
+
+  /* Decorative acoustic palette */
+  --accent-ice: #D9E8FF;
+  --accent-cornflower: #86A9E9;
+  --accent-cobalt: #4775CF;
+  --accent-cream: #FFF0DF;
+  --accent-apricot: #F3B48D;
+
+  /* Radii */
+  --radius-control: 12px;
+  --radius-bubble: 18px;
+  --radius-card: 20px;
+  --radius-panel: 24px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 3px rgba(24, 34, 30, 0.05), 0 1px 2px rgba(24, 34, 30, 0.04);
+  --shadow-md: 0 10px 30px -6px rgba(24, 34, 30, 0.08), 0 4px 12px -4px rgba(24, 34, 30, 0.04);
+  --shadow-float: 0 20px 50px -12px rgba(24, 34, 30, 0.14), 0 8px 20px -6px rgba(24, 34, 30, 0.06);
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-panel: 240ms;
+}
