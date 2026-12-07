@@ -27,7 +27,7 @@ from livekit.agents.types import (
     NotGivenOr,
 )
 
-from .config import SUPPORTED_LLM_PROVIDERS, Settings
+from .config import SUPPORTED_LLM_PROVIDERS, SUPPORTED_TTS_PROVIDERS, Settings
 
 logger = logging.getLogger("agent.providers")
 
@@ -65,6 +65,12 @@ def preload_plugins(settings: Settings) -> None:
     elif settings.llm_provider_name == "google":
         from livekit.plugins import google  # noqa: F401
 
+    # ElevenLabs TTS plugin registration (only when selected as the TTS
+    # provider). Sarvam STT always needs the sarvam plugin, which is imported
+    # above unconditionally.
+    if settings.tts_provider_name == "elevenlabs":
+        from livekit.plugins import elevenlabs  # noqa: F401
+
 
 def build_stt(settings: Settings) -> Any:
     """Sarvam realtime STT with explicit, reproducible server-side VAD.
@@ -95,28 +101,50 @@ def build_stt(settings: Settings) -> Any:
 
 
 def build_tts(settings: Settings) -> Any:
-    # livekit-plugins-sarvam 1.9.1 sends `target_language_code` on the wire even
-    # though the REST docs call the field `language_code`. Keep using the plugin
-    # argument name; `bulbul:v3` is the documented fallback when an account does
-    # not have `bulbul:v4-flash` enabled, but v3 also needs a v3 speaker name
-    # (for example `simran`, not `simran_en_customer`).
-    #
-    # Prosody: pace is the only expressive TTS knob that v4-flash honours
-    # (temperature is forced to 0.6 server-side; the expressive markup pipeline
-    # is not implemented by this plugin). 0.95 follows Sarvam's own LiveKit
-    # example and keeps names, dates, and times intelligible over browser audio.
-    from livekit.plugins import sarvam
+    provider = settings.tts_provider_name
 
-    return sarvam.TTS(
-        target_language_code=settings.sarvam_tts_language,
-        model=settings.sarvam_tts_model,
-        speaker=settings.sarvam_tts_speaker,
-        pace=settings.sarvam_tts_pace,
-        speech_sample_rate=settings.sarvam_tts_sample_rate,
-        output_audio_codec=settings.sarvam_tts_output_codec,
-        min_buffer_size=settings.sarvam_tts_min_buffer_size,
-        max_chunk_length=settings.sarvam_tts_max_chunk_length,
-        api_key=_require(settings.sarvam_api_key, "SARVAM_API_KEY"),
+    if provider == "sarvam":
+        # livekit-plugins-sarvam 1.9.1 sends `target_language_code` on the wire
+        # even though the REST docs call the field `language_code`. Keep using
+        # the plugin argument name; `bulbul:v3` is the documented fallback when
+        # an account does not have `bulbul:v4-flash` enabled, but v3 also needs
+        # a v3 speaker name (for example `simran`, not `simran_en_customer`).
+        #
+        # Prosody: pace is the only expressive TTS knob that v4-flash honours
+        # (temperature is forced to 0.6 server-side; the expressive markup
+        # pipeline is not implemented by this plugin). 0.95 follows Sarvam's
+        # own LiveKit example and keeps names, dates, and times intelligible
+        # over browser audio.
+        from livekit.plugins import sarvam
+
+        return sarvam.TTS(
+            target_language_code=settings.sarvam_tts_language,
+            model=settings.sarvam_tts_model,
+            speaker=settings.sarvam_tts_speaker,
+            pace=settings.sarvam_tts_pace,
+            speech_sample_rate=settings.sarvam_tts_sample_rate,
+            output_audio_codec=settings.sarvam_tts_output_codec,
+            min_buffer_size=settings.sarvam_tts_min_buffer_size,
+            max_chunk_length=settings.sarvam_tts_max_chunk_length,
+            api_key=_require(settings.sarvam_api_key, "SARVAM_API_KEY"),
+        )
+
+    if provider == "elevenlabs":
+        from livekit.plugins import elevenlabs
+
+        return elevenlabs.TTS(
+            voice_id=settings.elevenlabs_tts_voice_id,
+            model=settings.elevenlabs_tts_model,
+            api_key=_require(settings.elevenlabs_api_key, "ELEVENLABS_API_KEY"),
+            voice_settings=elevenlabs.VoiceSettings(
+                stability=settings.elevenlabs_tts_stability,
+                similarity_boost=settings.elevenlabs_tts_similarity_boost,
+            ),
+        )
+
+    supported = " | ".join(SUPPORTED_TTS_PROVIDERS)
+    raise ValueError(
+        f"unsupported TTS_PROVIDER={settings.tts_provider!r}; choose {supported}"
     )
 
 

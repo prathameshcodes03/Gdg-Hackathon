@@ -22,6 +22,7 @@ _BACKEND_DIR = _REPO_ROOT / "Backend"  # FastAPI app that owns the database
 
 SUPPORTED_LLM_PROVIDERS = ("sarvam", "google", "groq")
 SUPPORTED_TTS_MODELS = ("bulbul:v3", "bulbul:v4-flash")
+SUPPORTED_TTS_PROVIDERS = ("sarvam", "elevenlabs")
 
 # Production fail-closed guards. These mirror the backend's `app/core/config.py`
 # so the agent worker cannot boot with a committed development HMAC key that
@@ -120,6 +121,18 @@ class Settings(BaseSettings):
     # sentence-level chunks for stable prosody (range 50-500).
     sarvam_tts_min_buffer_size: int = 30
     sarvam_tts_max_chunk_length: int = 150
+
+    # TTS provider selection. Sarvam is the default so existing deployments are
+    # unchanged; set TTS_PROVIDER=elevenlabs to switch voice output.
+    tts_provider: str = "sarvam"  # sarvam | elevenlabs
+
+    # ElevenLabs TTS. All values are read from the environment; nothing is
+    # hardcoded. The voice ID below pins Dentora's "Siren" voice.
+    elevenlabs_api_key: str = ""
+    elevenlabs_tts_model: str = "eleven_multilingual_v2"
+    elevenlabs_tts_voice_id: str = "eXpIbVcVbLo8ZJQDlDnl"
+    elevenlabs_tts_stability: float = 0.5
+    elevenlabs_tts_similarity_boost: float = 0.8
 
     # LLM. Sarvam is the default so the conversation LLM matches the Sarvam
     # STT/TTS stack; Google and Groq remain explicit opt-in overrides.
@@ -252,6 +265,11 @@ class Settings(BaseSettings):
         if not (self.livekit_api_secret or "").strip():
             raise ValueError("LIVEKIT_API_SECRET must be set in production.")
         return self
+
+    @property
+    def tts_provider_name(self) -> str:
+        """The TTS provider as selected, normalized for comparisons."""
+        return self.tts_provider.strip().lower()
 
     @property
     def llm_provider_name(self) -> str:
