@@ -92,7 +92,7 @@ services:
       - key: GOOGLE_API_KEY
         sync: false
       - key: API_BASE_URL
-        value: https://dentora-backend.onrender.com
+        value: https://dentora-backend-pzjj.onrender.com
       - key: MAX_CONCURRENT_CALLS_PER_WORKER
         value: "10"
       - key: MCP_OUTBOUND_CONCURRENCY
